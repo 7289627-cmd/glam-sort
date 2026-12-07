@@ -1,12 +1,15 @@
-# Audio & Asset Credits — BUSTED! Hidden Clue Detective
+# Credits & Third-Party Licenses — BUSTED! Midnight Mysteries (V2)
 
-All shipped audio assets in this build are commercial-safe and verified free of Non-Commercial (NC) licenses.
+## Typography
+- **Playfair Display** (`@fontsource/playfair-display`, SIL Open Font License 1.1) — self-hosted via Vite build.
+- **Special Elite** (`@fontsource/special-elite`, Apache License 2.0) — self-hosted via Vite build.
 
-## Music & SFX
-- **Original Procedural "Sneaky Funk" Adaptive Soundtrack & Foley (Tier B):** Synthesized in-house via 48 kHz physical/modal DSP and mastered with FFmpeg. License: Original work (100% commercial rights owned).
-- **Tier-A External Drop-In Support:** Compatible with ElevenLabs Sound Effects (Starter+ commercial license), Sonniss GDC free bundles (royalty-free commercial), Kenney Audio Packs (CC0), and Freesound CC0 assets via `npm run audio:import`.
+## Depth Estimation Pipeline (Build-Time Only)
+- **Depth Anything V2 Small** (`onnx-community/depth-anything-v2-small`, Apache License 2.0) run offline via `@huggingface/transformers` to bake `public/cases/<id>/depth.webp` maps. Not bundled in client builds.
 
-## Fonts
-- **Bangers** (SIL Open Font License 1.1) via `@fontsource/bangers`
-- **Fredoka** (SIL Open Font License 1.1) via `@fontsource/fredoka`
-- **Special Elite** (Apache License 2.0) via `@fontsource/special-elite`
+## Original Art & Audio
+- All 4 crime-scene day plates, UV blacklight plates, 12 cold-open/lineup cutscene panels, Evidence Crush tile atlas, Detective Iris Vale & Agent Biscuit cast designs, and store cover key art were created specifically for *BUSTED! Midnight Mysteries*.
+- All sound effects, background music loops, and room ambiences in `public/audio/` are original/project-licensed assets bundled cleanly into the release builds.
+
+## Tooling
+- TypeScript, Vite, ESLint (`typescript-eslint`), Prettier, Vitest, Playwright, Sharp, FFmpeg, fflate.
