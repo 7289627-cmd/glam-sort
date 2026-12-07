@@ -2,31 +2,28 @@ import type { CaseId, Sfx } from '../core/types';
 
 export type MuteSource = 'user' | 'portal' | 'ad';
 export type MusicMood = 'none' | 'calm' | 'tense';
-const SFX = {
-  tap: 'ui_tap',
-  find: 'clue_found',
-  exhibit: 'clue_loupe',
-  miss: 'misclick_soft',
-  lens: 'loupe_on',
-  skill: 'biscuit_fetch',
-  match: 'combo_step',
-  special: 'combo_max',
-  crack: 'stars_tick',
-  busted: 'stg_busted',
-  wrong: 'stg_wrong',
-  page: 'ui_open',
-  thunder: 'freeze_flash',
-} as const;
-const AMB = { manor: 'museum', express: 'submarine', masquerade: 'diner', lighthouse: 'yacht' } as const;
-const MUS = { none: null, calm: './audio/music/sneaky_l0.mp3', tense: './audio/music/sneaky_tension.mp3' } as const;
-
+const SFX_MAP = new Map<string, string>(
+  'tap:ui_tap,find:clue_found,exhibit:clue_loupe,miss:misclick_soft,lens:loupe_on,skill:biscuit_fetch,match:combo_step,special:combo_max,crack:stars_tick,busted:stg_busted,wrong:stg_wrong,page:ui_open,thunder:freeze_flash'
+    .split(',')
+    .map((p) => [p.split(':')[0] ?? '', p.split(':')[1] ?? '']),
+);
+const AMB: Readonly<Record<CaseId, string>> = {
+  manor: 'museum',
+  express: 'submarine',
+  masquerade: 'diner',
+  lighthouse: 'yacht',
+};
+const MUS: Readonly<Record<MusicMood, string | null>> = {
+  none: null,
+  calm: './audio/music/sneaky_l0.mp3',
+  tense: './audio/music/sneaky_tension.mp3',
+};
 let ctx: AudioContext | null = null;
 let vol = { music: 0.7, sfx: 0.85 };
 const mutes: Record<MuteSource, boolean> = { user: false, portal: false, ad: false };
 const bufs = new Map<Sfx, AudioBuffer>();
 let [mEl, aEl]: [HTMLAudioElement | null, HTMLAudioElement | null] = [null, null];
 let [mood, amb]: [MusicMood, CaseId | null] = ['none', null];
-
 export const isMuted = (): boolean => mutes.user || mutes.portal || mutes.ad;
 const sync = (): void => {
   const m = isMuted();
@@ -53,7 +50,7 @@ export function playSfx(id: Sfx): void {
   const hit = bufs.get(id);
   const p = hit
     ? Promise.resolve(hit)
-    : fetch(`./audio/sfx/${SFX[id]}.mp3`)
+    : fetch(`./audio/sfx/${SFX_MAP.get(id) ?? 'ui_tap'}.mp3`)
         .then((r) => r.arrayBuffer())
         .then((b) => c.decodeAudioData(b))
         .then((d) => (bufs.set(id, d), d))

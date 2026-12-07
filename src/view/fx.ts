@@ -100,17 +100,15 @@ export function spawnPolaroid(layer: HTMLElement, pt: Vec2, caseId: CaseId, z: C
   layer.appendChild(card);
   const end = document.querySelector(`[data-slot="${z.id}"]`)?.getBoundingClientRect();
   const [dx, dy] = [end ? end.left + end.width / 2 - pt.x : 0, end ? end.top + end.height / 2 - pt.y : 180];
-  card.animate(
-    [
-      { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },
-      { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1, offset: 0.3 },
-      {
-        transform: `translate(calc(-50% + ${dx.toFixed(0)}px),calc(-50% + ${dy.toFixed(0)}px)) scale(.28)`,
-        opacity: 0.2,
-      },
-    ],
-    { duration: 600, easing: 'cubic-bezier(.22,.9,.28,1)' },
-  );
+  const kf = [
+    { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },
+    { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1, offset: 0.3 },
+    {
+      transform: `translate(calc(-50% + ${dx.toFixed(0)}px),calc(-50% + ${dy.toFixed(0)}px)) scale(.28)`,
+      opacity: 0.2,
+    },
+  ];
+  card.animate(kf, { duration: 600, easing: 'cubic-bezier(.22,.9,.28,1)' });
   window.setTimeout(() => card.remove(), 620);
 }
 export const zoneScreenPos = (cam: Camera, z: ClueZone, reduced: boolean): Vec2 => {

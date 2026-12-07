@@ -56,6 +56,6 @@ export function storeSave(write: (k: string, v: string) => void, save: SaveState
   try {
     write(KEY, JSON.stringify(save));
   } catch {
-    // ignore storage limits
+    return;
   }
 }

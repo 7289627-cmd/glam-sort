@@ -13,7 +13,6 @@ const drawCrop = (ctx: CanvasRenderingContext2D, img: HTMLImageElement, v: Plate
     ctx.canvas.width,
     ctx.canvas.height,
   );
-
 function drawLens(ctx: CanvasRenderingContext2D, imgs: PlateImgs, f: PlateFrame): void {
   if (f.lens.kind === 'off') return;
   const [cw, ch] = [ctx.canvas.width, ctx.canvas.height];
@@ -27,8 +26,7 @@ function drawLens(ctx: CanvasRenderingContext2D, imgs: PlateImgs, f: PlateFrame)
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
   if (f.lens.kind === 'loupe') {
-    const img = imgs.plate;
-    const sw = (f.lensR * 2 * img.naturalWidth) / MAG;
+    const [img, sw] = [imgs.plate, (f.lensR * 2 * imgs.plate.naturalWidth) / MAG];
     ctx.drawImage(
       img,
       f.lens.at.x * img.naturalWidth - sw / 2,
@@ -43,7 +41,6 @@ function drawLens(ctx: CanvasRenderingContext2D, imgs: PlateImgs, f: PlateFrame)
   } else drawCrop(ctx, imgs.uv, f.view);
   ctx.restore();
 }
-
 export function createPlate2d(canvas: HTMLCanvasElement): PlateRenderer {
   const ctx = canvas.getContext('2d');
   let imgs: PlateImgs | null = null;

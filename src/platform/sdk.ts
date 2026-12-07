@@ -8,7 +8,6 @@ const log: string[] = [];
 const adsOn = (): boolean => import.meta.env.VITE_ADS !== 'off';
 export const sdkLog = (): readonly string[] => log;
 export const canRewarded = (): boolean => adsOn() && !adblock;
-
 function wireSdk(raw: CgSdk, onMute: (m: boolean) => void, onAuth: () => void): void {
   if (raw.game?.settings?.muteAudio === true) onMute(true);
   raw.game?.addSettingsChangeListener?.((st) => onMute(st.muteAudio === true));
@@ -17,10 +16,8 @@ function wireSdk(raw: CgSdk, onMute: (m: boolean) => void, onAuth: () => void): 
     onAuth();
   });
 }
-
 const checkAdblock = (raw: CgSdk): Promise<boolean> =>
   raw.ad?.hasAdblock ? raw.ad.hasAdblock().catch(() => false) : Promise.resolve(false);
-
 export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
   const raw = window.CrazyGames?.SDK;
   if (!raw || raw.environment === 'disabled') {
@@ -40,7 +37,6 @@ export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void):
     log.push('standalone');
   }
 }
-
 export const loadingStop = (): void => {
   sdk?.game?.loadingStop?.();
   log.push('loadingStop');

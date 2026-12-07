@@ -1,16 +1,4 @@
-import {
-  box3x3,
-  buildBoard,
-  CELLS,
-  clearRuns,
-  expandBlasts,
-  findRuns,
-  hasMove,
-  isAdjacent,
-  settle,
-  SIZE,
-  swapCells,
-} from './grid';
+import * as G from './grid';
 import type { Charges, Grid, LabAction, LabGoal, LabState, Sfx, SkillId } from './types';
 
 export type LabStep = Readonly<{ lab: LabState; matched: boolean; special: boolean; won: boolean; failed: boolean }>;
@@ -33,16 +21,16 @@ function cascades(lab: LabState, goal: LabGoal, pivots: readonly number[]): read
   let [cur, special] = [lab, false];
   const frames: Grid[] = [];
   for (let step = 0; step < 16; step += 1) {
-    const res = clearRuns(cur.grid, step === 0 ? pivots : [], cur.nextId);
+    const res = G.clearRuns(cur.grid, step === 0 ? pivots : [], cur.nextId);
     if (res.cleared.length === 0) break;
     special = special || res.hadSpecial;
     const [delta, locks] = countGoal(cur.grid, res.cleared, cur.locks, goal);
-    const [settled, seed, nextId] = settle(res.grid, cur.seed, res.nextId);
+    const [settled, seed, nextId] = G.settle(res.grid, cur.seed, res.nextId);
     frames.push(res.grid, settled);
     cur = { ...cur, grid: settled, locks, got: cur.got + delta, seed, nextId };
   }
-  if (!hasMove(cur.grid, cur.locks)) {
-    const [fresh, seed, nextId] = buildBoard(cur.seed, cur.locks, cur.nextId);
+  if (!G.hasMove(cur.grid, cur.locks)) {
+    const [fresh, seed, nextId] = G.buildBoard(cur.seed, cur.locks, cur.nextId);
     frames.push(fresh);
     cur = { ...cur, grid: fresh, seed, nextId };
   }
@@ -53,10 +41,10 @@ const finish = (lab: LabState, goal: LabGoal, special: boolean): LabStep => {
   return { lab, matched: true, special, won, failed: !won && lab.movesLeft <= 0 };
 };
 function applyClear(lab: LabState, goal: LabGoal, cells: readonly number[], spendMove: boolean): LabStep {
-  const [cleared] = expandBlasts(lab.grid, cells);
+  const [cleared] = G.expandBlasts(lab.grid, cells);
   const [delta, locks] = countGoal(lab.grid, cleared, lab.locks, goal);
   const wiped: Grid = lab.grid.map((t, i) => (cleared.includes(i) ? null : t));
-  const [settled, seed, nextId] = settle(wiped, lab.seed, lab.nextId);
+  const [settled, seed, nextId] = G.settle(wiped, lab.seed, lab.nextId);
   const [next] = cascades(
     {
       ...lab,
@@ -76,23 +64,23 @@ function applyClear(lab: LabState, goal: LabGoal, cells: readonly number[], spen
 function prismCells(grid: Grid, a: number, b: number): readonly number[] {
   const [ta, tb] = [grid[a], grid[b]];
   if (!ta || !tb) return [];
-  if (ta.kind === 'prism' && tb.kind === 'prism') return Array.from({ length: CELLS }, (_, i) => i);
+  if (ta.kind === 'prism' && tb.kind === 'prism') return Array.from({ length: G.CELLS }, (_, i) => i);
   const o = ta.kind === 'prism' ? tb : ta;
   return [a, b, ...(o.kind === 'gem' ? grid.flatMap((t, i) => (t?.kind === 'gem' && t.gem === o.gem ? [i] : [])) : [])];
 }
 export function startLab(goal: LabGoal, moves: number, seed: number): readonly [LabState, number] {
   const locks = goal.kind === 'unlock' ? [...goal.locks] : [];
-  const [grid, nextSeed, nextId] = buildBoard(seed, locks, 1);
+  const [grid, nextSeed, nextId] = G.buildBoard(seed, locks, 1);
   return [{ grid, locks, movesLeft: moves, got: 0, seed: nextSeed, nextId, frames: [], armed: null }, nextSeed];
 }
 function swapGem(lab: LabState, goal: LabGoal, a: number, b: number): LabStep {
-  const sw = swapCells(lab.grid, a, b);
-  if (findRuns(sw).length === 0) return NOOP(lab);
+  const sw = G.swapCells(lab.grid, a, b);
+  if (G.findRuns(sw).length === 0) return NOOP(lab);
   const [next, special] = cascades({ ...lab, grid: sw, movesLeft: lab.movesLeft - 1, armed: null }, goal, [a, b]);
   return finish(next, goal, special);
 }
 export function swapLab(lab: LabState, goal: LabGoal, a: number, b: number): LabStep {
-  if (!isAdjacent(a, b) || lab.locks.includes(a) || lab.locks.includes(b)) return NOOP(lab);
+  if (!G.isAdjacent(a, b) || lab.locks.includes(a) || lab.locks.includes(b)) return NOOP(lab);
   const [ta, tb] = [lab.grid[a], lab.grid[b]];
   if (!ta || !tb) return NOOP(lab);
   return ta.kind === 'prism' || tb.kind === 'prism'
@@ -114,13 +102,13 @@ const SKILLS: Readonly<Record<SkillId, (lab: LabState, goal: LabGoal, cell: numb
     applyClear(
       lab,
       goal,
-      Array.from({ length: SIZE }, (_, c) => Math.floor(cell / SIZE) * SIZE + c),
+      Array.from({ length: G.SIZE }, (_, c) => Math.floor(cell / G.SIZE) * G.SIZE + c),
       false,
     ),
-  flash: (lab, goal, cell) => applyClear(lab, goal, box3x3(cell), false),
+  flash: (lab, goal, cell) => applyClear(lab, goal, G.box3x3(cell), false),
 };
 export const aimLabSkill = (lab: LabState, goal: LabGoal, cell: number): LabStep =>
-  lab.armed === null || cell < 0 || cell >= CELLS ? NOOP(lab) : SKILLS[lab.armed](lab, goal, cell);
+  lab.armed === null || cell < 0 || cell >= G.CELLS ? NOOP(lab) : SKILLS[lab.armed](lab, goal, cell);
 function toOut(r: LabStep, spent: SkillId | null, failSfx: Sfx | null): LabOut {
   if (!r.matched) return { lab: r.lab, spent: null, won: false, failed: false, sfx: failSfx };
   let sfx: Sfx = 'match';

@@ -12,7 +12,6 @@ type MiniUi = Readonly<{
 }>;
 let ui: MiniUi | null = null;
 let [mode, brushing]: [MiniGameState['game'], boolean] = ['dust', false];
-
 function drawDust(c: HTMLCanvasElement, brushed: readonly number[]): void {
   const ctx = c.getContext('2d');
   if (!ctx) return;
@@ -47,7 +46,7 @@ function drawTumbler(c: HTMLCanvasElement, ring: 0 | 1 | 2, deg: readonly [numbe
     ctx.arc(180 + Math.cos(rad) * r, 120 + Math.sin(rad) * r, 8, 0, Math.PI * 2);
     ctx.fill();
   });
-  ctx.fillStyle = '#e0485a';
+  [ctx.fillStyle] = ['#e0485a'];
   ctx.fillRect(177, 0, 6, 22);
 }
 function brushCells(c: HTMLCanvasElement, e: PointerEvent): readonly number[] {

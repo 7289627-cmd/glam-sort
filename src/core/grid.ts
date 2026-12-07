@@ -39,24 +39,22 @@ function blastOf(i: number, p: Power): readonly number[] {
   if (p === 'laserV') return Array.from({ length: SIZE }, (_, k) => k * SIZE + (i % SIZE));
   return p === 'bomb' ? box3x3(i) : [];
 }
-function pushUnique(cleared: number[], q: number[], cells: readonly number[]): void {
+function pushNew(cleared: number[], q: number[], cells: readonly number[]): void {
   for (const n of cells) {
     if (cleared.includes(n)) continue;
     cleared.push(n);
     q.push(n);
   }
 }
-
 export function expandBlasts(grid: Grid, initial: readonly number[]): readonly [readonly number[], boolean] {
-  const cleared = [...new Set(initial)];
-  const q = [...cleared];
+  const [cleared, q] = [[...new Set(initial)], [...new Set(initial)]];
   let hit = false;
   while (q.length > 0) {
     const i = q.shift();
     const t = i === undefined ? null : grid[i];
     if (i === undefined || t?.kind !== 'gem' || t.power === 'none') continue;
     hit = true;
-    pushUnique(cleared, q, blastOf(i, t.power));
+    pushNew(cleared, q, blastOf(i, t.power));
   }
   return [cleared, hit];
 }
@@ -80,9 +78,8 @@ function collectSpawns(
   pivots: readonly number[],
   nextId: number,
 ): readonly [Map<number, Tile>, number] {
-  const counts = new Map<number, number>();
+  const [counts, spawns] = [new Map<number, number>(), new Map<number, Tile>()];
   for (const r of runs) for (const c of r.cells) counts.set(c, (counts.get(c) ?? 0) + 1);
-  const spawns = new Map<number, Tile>();
   let id = nextId;
   for (const r of runs) {
     const sp = spawnFor(r, counts, pivots, id);

@@ -36,15 +36,12 @@ let flags = { lock: false, freeze: false, qa: false };
 const loadImg = (url: string): Promise<HTMLImageElement> =>
   new Promise((res, rej) => {
     const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => rej(new Error(url));
-    img.src = url;
+    [img.onload, img.onerror, img.src] = [() => res(img), () => rej(new Error(url)), url];
   });
 const mk = (p: HTMLElement, cls: string): HTMLDivElement => {
   const el = document.createElement('div');
   el.className = cls;
-  p.appendChild(el);
-  return el;
+  return p.appendChild(el);
 };
 const readyCases = (): readonly CaseId[] =>
   (['manor', 'express', 'masquerade', 'lighthouse'] as const).filter((id) => zonesFor(id).length >= 13);
@@ -154,7 +151,6 @@ export function initStage(opts: StageOpts): void {
   });
 }
 const flashGain = (h: HuntState | null): number => (h?.boost.kind === 'flash' && h.boost.left > 7.8 ? 0.55 : 0);
-
 function drawPlate(caseId: CaseId, h: HuntState | null): void {
   if (!loaded.imgs || !renderer) return;
   const shift = renderer.kind === 'gl' ? parallaxShift(cam, reduced()) : { x: 0, y: 0 };
