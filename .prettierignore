@@ -1,0 +1,12 @@
+dist*
+public
+art-src
+docs
+releases
+store-assets
+qa-artifacts
+playwright-report
+test-results
+*.css
+src/content/zones.gen.ts
+package-lock.json

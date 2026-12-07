@@ -5,37 +5,40 @@ import { execFileSync } from 'node:child_process';
 const WINGET_FFMPEG_DIR =
   'C:\\Users\\omar0\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.1-full_build\\bin';
 
-function findBinary(name) {
-  const exe = process.platform === 'win32' ? `${name}.exe` : name;
-  const envKey = `${name.toUpperCase()}_PATH`;
-  if (process.env[envKey] && fs.existsSync(process.env[envKey])) {
-    return process.env[envKey];
-  }
-  const wingetCandidate = path.join(WINGET_FFMPEG_DIR, exe);
-  if (fs.existsSync(wingetCandidate)) {
-    return wingetCandidate;
-  }
+function findViaPath(name) {
   try {
     const cmd = process.platform === 'win32' ? 'where' : 'which';
     const out = execFileSync(cmd, [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const first = out.split(/\r?\n/)[0]?.trim();
-    if (first && fs.existsSync(first)) return first;
+    return first && fs.existsSync(first) ? first : null;
   } catch {
-    // fall through
+    return null;
   }
-  // Scan WinGet Packages folder for any Gyan.FFmpeg version
-  const wingetBase = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Packages');
-  if (fs.existsSync(wingetBase)) {
-    for (const entry of fs.readdirSync(wingetBase)) {
-      if (!entry.toLowerCase().includes('ffmpeg')) continue;
-      const pkgDir = path.join(wingetBase, entry);
-      for (const sub of fs.readdirSync(pkgDir)) {
-        const cand = path.join(pkgDir, sub, 'bin', exe);
-        if (fs.existsSync(cand)) return cand;
-      }
+}
+
+function findInWinget(exe) {
+  const base = path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WinGet', 'Packages');
+  if (!fs.existsSync(base)) return null;
+  for (const entry of fs.readdirSync(base)) {
+    if (!entry.toLowerCase().includes('ffmpeg')) continue;
+    const pkgDir = path.join(base, entry);
+    for (const sub of fs.readdirSync(pkgDir)) {
+      const cand = path.join(pkgDir, sub, 'bin', exe);
+      if (fs.existsSync(cand)) return cand;
     }
   }
-  throw new Error(`Could not locate ${exe}. Set ${envKey} or install ffmpeg.`);
+  return null;
+}
+
+function findBinary(name) {
+  const exe = process.platform === 'win32' ? `${name}.exe` : name;
+  const envVal = process.env[`${name.toUpperCase()}_PATH`];
+  if (envVal && fs.existsSync(envVal)) return envVal;
+  const direct = path.join(WINGET_FFMPEG_DIR, exe);
+  if (fs.existsSync(direct)) return direct;
+  const found = findViaPath(name) ?? findInWinget(exe);
+  if (found) return found;
+  throw new Error(`Could not locate ${exe}.`);
 }
 
 export const FFMPEG = findBinary('ffmpeg');
@@ -49,7 +52,7 @@ export function runFfprobeJson(filePath) {
   const out = execFileSync(
     FFPROBE,
     ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', filePath],
-    { encoding: 'utf8' }
+    { encoding: 'utf8' },
   );
   return JSON.parse(out);
 }

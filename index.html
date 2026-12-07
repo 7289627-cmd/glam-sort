@@ -1,123 +1,13 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>BUSTED! Hidden Clue Detective</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #1B1528;
-      color: #FFF8E7;
-      font-family: system-ui, -apple-system, sans-serif;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-    }
-    #app {
-      position: fixed;
-      inset: 0;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 35%, #2D2244 0%, #161021 100%);
-    }
-    #boot-loader {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      background: radial-gradient(circle at 50% 38%, #34264F 0%, #171122 100%);
-      transition: opacity 280ms ease;
-    }
-    #boot-loader.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .boot-folder {
-      width: 240px;
-      padding: 20px 22px 18px;
-      background: #F4D58D;
-      color: #2A1B3D;
-      border: 3px solid #2A1B3D;
-      border-radius: 10px 14px 10px 10px;
-      box-shadow: 0 12px 0 #1B1228, 0 22px 44px rgba(0, 0, 0, 0.55);
-      position: relative;
-      text-align: center;
-    }
-    .boot-folder::before {
-      content: "CASE FILE";
-      position: absolute;
-      top: -22px;
-      left: 14px;
-      padding: 3px 12px 2px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.12em;
-      background: #E8C16E;
-      color: #2A1B3D;
-      border: 3px solid #2A1B3D;
-      border-bottom: none;
-      border-radius: 8px 8px 0 0;
-    }
-    .boot-stamp {
-      display: inline-block;
-      padding: 4px 14px;
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      color: #D92B3A;
-      border: 4px solid #D92B3A;
-      border-radius: 6px;
-      transform: rotate(-5deg);
-      margin-bottom: 6px;
-    }
-    .boot-sub {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #3F2C56;
-    }
-    .boot-bar-wrap {
-      width: 220px;
-      height: 10px;
-      background: rgba(255, 248, 231, 0.14);
-      border: 2px solid #FFC533;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    #boot-bar {
-      width: 14%;
-      height: 100%;
-      background: linear-gradient(90deg, #FFC533, #FF6B5B);
-      transition: width 180ms ease;
-    }
-    #boot-status {
-      font-size: 13px;
-      font-weight: 600;
-      color: #FFE4A3;
-      letter-spacing: 0.03em;
-    }
-  </style>
-</head>
-<body>
-  <div id="app"></div>
-  <div id="boot-loader" role="status" aria-live="polite">
-    <div class="boot-folder">
-      <div class="boot-stamp">BUSTED!</div>
-      <div class="boot-sub">Hidden Clue Detective</div>
-    </div>
-    <div class="boot-bar-wrap"><div id="boot-bar"></div></div>
-    <div id="boot-status">Opening Case File…</div>
-  </div>
-  <script type="module" src="/src/main.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BUSTED! Midnight Mysteries</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>
