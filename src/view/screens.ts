@@ -1,0 +1,115 @@
+import { caseById, CASES, zonesFor } from '../content/cases';
+import { dailyPlan } from '../core/daily';
+import { goalTarget } from '../core/lab';
+import type { AppState, CaseId, HuntState, LabState, Need, Run, SkillId, Stars, SuspectIx } from '../core/types';
+import { esc, polaroidStyle } from './fx';
+
+const SKILLS: readonly [SkillId, string, string][] = [
+  ['loupe', 'Loupe', '2.5×'],
+  ['uv', 'UV Lamp', 'UV'],
+  ['hound', 'Biscuit', 'Sniff'],
+  ['flash', 'Flash', 'Freeze'],
+];
+const BADGE: Readonly<Record<Need, string>> = {
+  eye: '',
+  loupe: ' <i class="need">🔍</i>',
+  uv: ' <i class="need uv">UV</i>',
+};
+const starsHtml = (n: Stars | 0): string => '★'.repeat(n) + '☆'.repeat(3 - n);
+export const fmtClock = (s: number): string =>
+  `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
+const topBar = (t: string, r: string, m: boolean): string =>
+  `<header class="top-bar"><div class="top-title">${esc(t)}</div><div class="top-meta">${r}</div><div class="top-acts"><button class="icon-btn" data-act="mute" aria-label="Mute">${m ? '🔇' : '🔊'}</button><button class="icon-btn" data-act="pause" aria-label="Pause">❚❚</button></div></header>`;
+
+function skillBar(s: AppState, mode: 'hunt' | 'lab', active: SkillId | 'off' | null): string {
+  return `<div class="skill-bar">${SKILLS.map(([id, name, tag]) => {
+    const qty = mode === 'hunt' && (id === 'loupe' || id === 'uv') ? tag : String(s.save.charges[id]);
+    return `<button class="skill-btn${active === id ? ' on' : ''}" data-act="skill" data-arg="${id}"><b>${name}</b><span>${qty}</span></button>`;
+  }).join('')}</div>`;
+}
+
+export function renderHuntHud(s: AppState, run: Run, h: HuntState, muted: boolean): string {
+  const [spec, zones] = [caseById(run.caseId), zonesFor(run.caseId)];
+  const tray = h.targets
+    .map((id) => {
+      const z = zones.find((x) => x.id === id);
+      if (!z) return '';
+      const done = h.found.includes(id);
+      const th = done ? `<span class="slot-thumb" style="${polaroidStyle(run.caseId, z, 36)}"></span>` : '';
+      return `<div class="clue-pill${done ? ' done' : ''}" data-slot="${z.id}">${th}<span>${esc(z.label)}${BADGE[z.need]}</span></div>`;
+    })
+    .join('');
+  return `${topBar(spec.title, `<span>${h.light === 'blacklight' ? 'BLACKLIGHT HUNT' : 'CRIME SCENE'} · ${h.found.length}/${h.targets.length}</span><span class="clock">${fmtClock(h.clock)} / ${fmtClock(spec.par)}</span>`, muted)}<footer class="bottom-dock"><div class="clue-tray">${tray}</div>${skillBar(s, 'hunt', h.lens.kind)}</footer>`;
+}
+
+export function renderLabHud(s: AppState, run: Run, lab: LabState, muted: boolean): string {
+  const spec = caseById(run.caseId);
+  const b = spec.beats[run.beat];
+  const lbl = b?.kind === 'lab' && b.goal.kind === 'unlock' ? 'Break Locks' : 'Collect Evidence';
+  return `${topBar(spec.title, `<span>FORENSIC LAB · ${lbl} ${lab.got}/${b?.kind === 'lab' ? goalTarget(b.goal) : 0}</span><span class="clock">${lab.movesLeft} moves</span>`, muted)}<footer class="bottom-dock">${skillBar(s, 'lab', lab.armed)}</footer>`;
+}
+
+export const renderTopOnly = (run: Run, label: string, muted: boolean): string =>
+  topBar(caseById(run.caseId).title, `<span>${esc(label)}</span>`, muted);
+
+export function renderColdOpen(caseId: CaseId, panel: 0 | 1 | 2): string {
+  const spec = caseById(caseId);
+  const p = spec.panels[panel];
+  const [fx, fy] = [(p.focus.x * 100).toFixed(1), (p.focus.y * 100).toFixed(1)];
+  const names =
+    panel === 1
+      ? `<div class="lineup-names">${spec.suspects.map((s) => `<div><b>${esc(s.name)}</b><span>${esc(s.role)}</span></div>`).join('')}</div>`
+      : '';
+  const cls = ([' flash', '', ' dive'] as const)[panel];
+  return `<section class="cold-open${cls}" style="--fx:${fx}%;--fy:${fy}%" data-act="coldNext"><div class="cold-bg" style="background-image:url('./cases/${caseId}/open-${panel + 1}.webp');transform-origin:${fx}% ${fy}%"></div><div class="cold-shade"></div>${names}<div class="cold-cap"><small>${esc(spec.place)}</small><p>${esc(p.caption)}</p></div><button class="skip-btn" data-act="coldSkip">Skip ▸▸</button></section>`;
+}
+
+export function renderTitle(s: AppState, day: string, ready: readonly CaseId[], muted: boolean): string {
+  const solved = ready.filter((id) => s.save.solved[id] !== undefined);
+  const plan = dailyPlan(day, solved.length > 0 ? solved : ['manor']);
+  const dailyBtn =
+    s.save.solved.manor !== undefined
+      ? `<button class="daily-pill" data-act="startDaily" data-arg="${plan.caseId}">DAILY REMIX · ${plan.remix.toUpperCase()} · Streak ${s.save.daily?.streak ?? 0}</button>`
+      : `<div class="daily-pill dim">Solve Case 1 to unlock Daily Remix</div>`;
+  const cards = CASES.map((c, i) => {
+    const open = ready.includes(c.id);
+    return `<button class="case-card${open ? '' : ' locked'}" ${open ? `data-act="startCase" data-arg="${c.id}"` : ''} style="background-image:url('./cases/${c.id}/open-1.webp')"><div class="cc-shade"></div><div class="cc-top"><span>CASE ${i + 1}</span><span>${starsHtml(s.save.solved[c.id]?.stars ?? 0)}</span></div><div class="cc-bot"><h3>${esc(c.title)}</h3><p>${esc(c.place)}</p></div></button>`;
+  }).join('');
+  return `<section class="title-screen"><div class="title-bg" style="background-image:url('./cases/manor/plate.webp')"></div><div class="title-shade"></div><div class="title-inner"><div class="title-head"><div><span class="eyebrow">DETECTIVE IRIS VALE &amp; AGENT BISCUIT</span><h1>BUSTED!</h1><p class="sub">Midnight Mysteries</p></div><button class="icon-btn" data-act="mute" aria-label="Mute">${muted ? '🔇' : '🔊'}</button></div><div class="case-grid">${cards}</div><div class="title-foot">${dailyBtn}<button class="btn gold" data-act="startCase" data-arg="manor">Open Case File</button></div></div></section>`;
+}
+
+export function renderAccuse(run: Run, focus: SuspectIx | null): string {
+  const spec = caseById(run.caseId);
+  const pos = ['0%', '33.33%', '66.67%', '100%'] as const;
+  const cards = spec.suspects
+    .map((su, ix) => {
+      const sel = focus === ix;
+      const tr = run.traits
+        .map(
+          (t) =>
+            `<span class="trait ${su.has.includes(t) ? 'yes' : 'no'}">${su.has.includes(t) ? '✓' : '✕'} ${esc(t)}</span>`,
+        )
+        .join('');
+      const btn = sel
+        ? `<button class="btn red" data-act="confirmAccuse" data-arg="${ix}">ACCUSE ${esc(su.name.toUpperCase())}!</button>`
+        : `<button class="btn" data-act="focusAccuse" data-arg="${ix}">Inspect Suspect</button>`;
+      return `<article class="sus-card${sel ? ' sel' : ''}"><div class="sus-pic" style="background-image:url('./cases/${run.caseId}/open-2.webp');background-position-x:${pos[ix] ?? '0%'}"></div><h4>${esc(su.name)}</h4><small>${esc(su.role)}</small><p class="alibi">"${esc(su.alibi)}"</p><div class="trait-list">${tr}</div>${btn}</article>`;
+    })
+    .join('');
+  return `<section class="modal-screen"><div class="deduce-box"><h2>WHO DUNNIT?</h2><p class="deduce-sub">Culprit Profile: ${run.traits.map((t) => `<b>${esc(t)}</b>`).join(' · ')}</p><div class="sus-grid">${cards}</div></div></section>`;
+}
+
+export function renderResult(s: Extract<AppState['screen'], { kind: 'result' }>, showReward: boolean): string {
+  const spec = caseById(s.caseId);
+  const rw =
+    showReward && !s.rewardUsed
+      ? `<button class="btn" data-act="reward" data-arg="charges">Watch Ad · +1 All Skills</button>`
+      : '';
+  return `<section class="modal-screen"><div class="result-card"><div class="stamp">BUSTED!</div><h2>${esc(spec.title)}</h2><div class="big-stars">${starsHtml(s.stars)}</div><p class="reveal-line">${esc(spec.reveal)}</p><div class="btn-row">${rw}<button class="btn gold" data-act="nextCase">Next Case</button><button class="btn" data-act="toTitle">Case Files</button></div></div></section>`;
+}
+
+export const renderPause = (muted: boolean): string =>
+  `<section class="modal-screen"><div class="small-card"><h2>CASE PAUSED</h2><div class="btn-col"><button class="btn gold" data-act="resume">Resume</button><button class="btn" data-act="mute">${muted ? 'Unmute Audio' : 'Mute Audio'}</button><button class="btn" data-act="toTitle">Back to Case Files</button></div></div></section>`;
+
+export const renderLabFailed = (showReward: boolean): string =>
+  `<section class="modal-screen"><div class="small-card"><h2>OUT OF MOVES</h2><p class="reveal-line">Reset the forensic tray for free, or call in extra lab time.</p><div class="btn-col">${showReward ? `<button class="btn gold" data-act="reward" data-arg="moves">Watch Ad · +5 Moves</button>` : ''}<button class="btn" data-act="retryLab">Retry Free</button></div></div></section>`;

@@ -1,8 +1,4 @@
-// src/core/types.ts — the whole game vocabulary. Types only; zero logic.
-
-// ── Primitives ──────────────────────────────────────────────────────────────
 export type Vec2 = Readonly<{ x: number; y: number }>;
-/** Plate-normalised ellipse: x,y in [0,1]; rx = fraction of plate WIDTH, ry = fraction of plate HEIGHT. */
 export type Ellipse = readonly [x: number, y: number, rx: number, ry: number];
 export type CaseId = 'manor' | 'express' | 'masquerade' | 'lighthouse';
 export type SkillId = 'loupe' | 'uv' | 'hound' | 'flash';
@@ -12,13 +8,11 @@ export type SuspectIx = 0 | 1 | 2 | 3;
 export type Stars = 1 | 2 | 3;
 export type Charges = Readonly<Record<SkillId, number>>;
 
-// ── Content: authored (content/*.ts) + generated (content/zones.gen.ts) ─────
 type Geo = Readonly<{ id: string; label: string; hit: Ellipse; z: number }>;
 export type ClueZone =
   | (Geo & Readonly<{ kind: 'item'; need: 'eye' | 'loupe' }>)
   | (Geo & Readonly<{ kind: 'trace'; need: 'uv' }>)
   | (Geo & Readonly<{ kind: 'exhibit'; need: Need; exhibit: 'A' | 'B' }>);
-
 export type Reveal = Readonly<{ trait: string; line: string }>;
 export type LabGoal =
   Readonly<{ kind: 'collect'; gem: Gem; count: number }> | Readonly<{ kind: 'unlock'; locks: readonly number[] }>;
@@ -30,7 +24,6 @@ export type Beat =
   | Readonly<{ kind: 'examine'; zone: string; test: Examine; reveals: Reveal }>
   | Readonly<{ kind: 'lab'; goal: LabGoal; moves: number; reveals: Reveal }>
   | Readonly<{ kind: 'accuse' }>;
-
 export type Suspect = Readonly<{ name: string; role: string; alibi: string; has: readonly string[] }>;
 export type Panel = Readonly<{ caption: string; focus: Vec2 }>;
 export type Light = Readonly<{
@@ -51,8 +44,6 @@ export type CaseSpec = Readonly<{
   beats: readonly Beat[];
   reveal: string;
 }>;
-
-// ── Runtime: plain JSON (no Set/Map/class) so QA, saves and tests can snapshot it ──
 export type LensState =
   Readonly<{ kind: 'off' }> | Readonly<{ kind: 'loupe'; at: Vec2 }> | Readonly<{ kind: 'uv'; at: Vec2 }>;
 export type Boost =
@@ -69,7 +60,6 @@ export type HuntState = Readonly<{
   fumble: number;
   misses: readonly number[];
 }>;
-
 export type Power = 'none' | 'laserH' | 'laserV' | 'bomb';
 export type Tile =
   Readonly<{ id: number; kind: 'gem'; gem: Gem; power: Power }> | Readonly<{ id: number; kind: 'prism' }>;
@@ -84,12 +74,10 @@ export type LabState = Readonly<{
   frames: readonly Grid[];
   armed: SkillId | null;
 }>;
-
 export type MiniGameState =
   | Readonly<{ game: 'dust'; left: number; brushed: readonly number[] }>
   | Readonly<{ game: 'tumbler'; left: number; ring: 0 | 1 | 2; deg: readonly [number, number, number] }>
   | Readonly<{ game: 'shred'; left: number; order: readonly number[]; held: number | null }>;
-
 export type Play =
   | Readonly<{ kind: 'coldOpen'; panel: 0 | 1 | 2; t: number }>
   | Readonly<{ kind: 'hunt'; hunt: HuntState }>
@@ -114,8 +102,6 @@ export type Screen =
   | Readonly<{ kind: 'result'; caseId: CaseId; stars: Stars; daily: boolean; rewardUsed: boolean }>;
 export type Overlay = 'none' | 'pause' | 'ad';
 export type AppState = Readonly<{ save: SaveState; screen: Screen; overlay: Overlay; adCooldown: number }>;
-
-// ── Persistence (CrazyGames Data module -> localStorage fallback) ─────────────
 export type CaseRecord = Readonly<{ stars: Stars; best: number }>;
 export type SaveState = Readonly<{
   v: 2;
@@ -124,8 +110,6 @@ export type SaveState = Readonly<{
   daily: Readonly<{ day: string; streak: number }> | null;
   settings: Readonly<{ music: number; sfx: number; motion: 'full' | 'reduced' }>;
 }>;
-
-// ── Input -> reducer (nested unions keep every switch <= 6 cases -> complexity <= 8) ──
 export type Tap = Readonly<{ at: Vec2; shift: Vec2; slop: number; lensR: number }>;
 export type HuntAction =
   | Readonly<{ kind: 'tap'; tap: Tap }>
@@ -155,8 +139,6 @@ export type Action =
   | Readonly<{ type: 'mini'; a: MiniAction }>
   | Readonly<{ type: 'accuse'; who: SuspectIx; confirm: boolean }>
   | Readonly<{ type: 'nav'; a: NavAction }>;
-
-// ── Reducer output: effects are data; main.ts executes them ─────────────────
 export type Sfx =
   | 'tap'
   | 'find'

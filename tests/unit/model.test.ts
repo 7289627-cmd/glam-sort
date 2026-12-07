@@ -21,18 +21,19 @@ test('all 4 cases narrow suspects 4 -> 3 -> 2 -> 1 onto culprit', () => {
   }
 });
 
-test('manor beat must-zones exist in generated zones and stay inside [0,1]', () => {
-  const zones = zonesFor('manor');
-  expect(zones.length).toBeGreaterThanOrEqual(13);
-  const ids = zones.map((z) => z.id);
-  expect(ids).toContain('cocoa-cup');
-  expect(ids).toContain('safe-print');
-  for (const z of zones) {
-    const [x, y, rx, ry] = z.hit;
-    expect(x - rx).toBeGreaterThanOrEqual(0);
-    expect(x + rx).toBeLessThanOrEqual(1);
-    expect(y - ry).toBeGreaterThanOrEqual(0);
-    expect(y + ry).toBeLessThanOrEqual(1);
+test('all 4 cases have >= 18 verified zones, Exhibit A/B must-zones, and stay inside [0,1]', () => {
+  for (const c of CASES) {
+    const zones = zonesFor(c.id);
+    expect(zones.length, c.id).toBeGreaterThanOrEqual(18);
+    const ids = zones.map((z) => z.id);
+    for (const b of c.beats) if (b.kind === 'hunt') expect(ids, `${c.id}:${b.must}`).toContain(b.must);
+    for (const z of zones) {
+      const [x, y, rx, ry] = z.hit;
+      expect(x - rx, z.id).toBeGreaterThanOrEqual(0);
+      expect(x + rx, z.id).toBeLessThanOrEqual(1);
+      expect(y - ry, z.id).toBeGreaterThanOrEqual(0);
+      expect(y + ry, z.id).toBeLessThanOrEqual(1);
+    }
   }
 });
 

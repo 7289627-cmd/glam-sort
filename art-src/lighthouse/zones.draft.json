@@ -1,0 +1,20 @@
+[
+  { "kind": "exhibit", "id": "log-page", "label": "Forged logbook page", "need": "eye", "exhibit": "A", "bbox": [1395, 882, 1564, 976] },
+  { "kind": "item", "id": "brass-spyglass", "label": "Brass spyglass", "need": "eye", "bbox": [368, 976, 656, 1106] },
+  { "kind": "item", "id": "hemp-rope", "label": "Coiled hemp rope", "need": "eye", "bbox": [630, 502, 756, 772] },
+  { "kind": "item", "id": "ship-compass", "label": "Brass ship compass", "need": "eye", "bbox": [1288, 725, 1406, 860] },
+  { "kind": "item", "id": "oil-can", "label": "Storm oil can", "need": "eye", "bbox": [1014, 948, 1170, 1236] },
+  { "kind": "item", "id": "rain-hat", "label": "Yellow oilskin hat", "need": "eye", "bbox": [2014, 682, 2210, 956] },
+  { "kind": "item", "id": "brass-sextant", "label": "Antique brass sextant", "need": "eye", "bbox": [2022, 272, 2166, 420] },
+  { "kind": "item", "id": "glass-float", "label": "Green glass net float", "need": "eye", "bbox": [1414, 1054, 1678, 1272] },
+  { "kind": "item", "id": "brass-padlock", "label": "Open brass padlock", "need": "eye", "bbox": [708, 916, 796, 1038] },
+  { "kind": "item", "id": "tin-mug", "label": "Enamel keeper mug", "need": "eye", "bbox": [1842, 1144, 1984, 1258] },
+  { "kind": "item", "id": "tide-codebook", "label": "Tide-signal codebook", "need": "eye", "bbox": [422, 650, 574, 816] },
+  { "kind": "item", "id": "inspector-badge", "label": "Harbor inspector pin", "need": "loupe", "bbox": [2188, 1326, 2258, 1372] },
+  { "kind": "item", "id": "amber-stud", "label": "Amber cuff stud", "need": "loupe", "bbox": [676, 1298, 738, 1344] },
+  { "kind": "exhibit", "id": "rope-fibres", "label": "Oiled rope fibres", "need": "uv", "exhibit": "B", "bbox": [630, 502, 756, 772] },
+  { "kind": "trace", "id": "salt-bootprints", "label": "Salt-water bootprints", "need": "uv", "bbox": [812, 1246, 1138, 1410] },
+  { "kind": "trace", "id": "beacon-print", "label": "Beacon rim handprint", "need": "uv", "bbox": [1300, 218, 1430, 382] },
+  { "kind": "trace", "id": "chart-initial", "label": "Glowing initial C.", "need": "uv", "bbox": [1536, 848, 1672, 912] },
+  { "kind": "trace", "id": "box-smudge", "label": "Strongbox oil smudges", "need": "uv", "bbox": [566, 830, 728, 976] }
+]

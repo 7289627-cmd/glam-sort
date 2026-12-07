@@ -1,0 +1,20 @@
+[
+  { "kind": "exhibit", "id": "case-lock", "label": "Vault combination dial", "need": "eye", "exhibit": "A", "bbox": [1530, 805, 1692, 902] },
+  { "kind": "item", "id": "venetian-mask", "label": "Gilded Venetian mask", "need": "eye", "bbox": [1988, 1020, 2110, 1162] },
+  { "kind": "item", "id": "paper-fan", "label": "Folded paper fan", "need": "eye", "bbox": [712, 1060, 935, 1152] },
+  { "kind": "item", "id": "perfume-bottle", "label": "Crystal perfume bottle", "need": "eye", "bbox": [486, 750, 598, 880] },
+  { "kind": "item", "id": "satin-glove", "label": "White satin glove", "need": "eye", "bbox": [1768, 966, 1916, 1106] },
+  { "kind": "item", "id": "pocket-mirror", "label": "Silver pocket mirror", "need": "eye", "bbox": [980, 1122, 1148, 1255] },
+  { "kind": "item", "id": "opera-program", "label": "Rolled opera program", "need": "eye", "bbox": [76, 466, 214, 706] },
+  { "kind": "item", "id": "lorgnette", "label": "Pearl opera lorgnette", "need": "eye", "bbox": [2346, 1222, 2508, 1298] },
+  { "kind": "item", "id": "wax-envelope", "label": "Wax-sealed invite", "need": "eye", "bbox": [264, 784, 434, 886] },
+  { "kind": "item", "id": "skeleton-key", "label": "Brass skeleton key", "need": "eye", "bbox": [905, 514, 946, 616] },
+  { "kind": "item", "id": "gilt-watch", "label": "Gilt pocket watch", "need": "eye", "bbox": [1484, 1218, 1632, 1362] },
+  { "kind": "item", "id": "swan-feather", "label": "Pale swan feather", "need": "loupe", "bbox": [1326, 988, 1396, 1044] },
+  { "kind": "item", "id": "ruby-stud", "label": "Faceted ruby stud", "need": "loupe", "bbox": [388, 1370, 432, 1406] },
+  { "kind": "exhibit", "id": "dance-card", "label": "Secret dance cipher", "need": "uv", "exhibit": "B", "bbox": [1284, 782, 1444, 948] },
+  { "kind": "trace", "id": "lid-prints", "label": "Satin-glove prints", "need": "uv", "bbox": [1636, 558, 1848, 742] },
+  { "kind": "trace", "id": "perfume-mist", "label": "Perfume mist glow", "need": "uv", "bbox": [334, 838, 578, 922] },
+  { "kind": "trace", "id": "heel-prints", "label": "Ballroom heel prints", "need": "uv", "bbox": [902, 1140, 1272, 1425] },
+  { "kind": "trace", "id": "sill-smudge", "label": "Balcony sill smudge", "need": "uv", "bbox": [648, 1142, 774, 1196] }
+]

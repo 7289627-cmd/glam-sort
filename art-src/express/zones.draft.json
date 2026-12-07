@@ -1,0 +1,20 @@
+[
+  { "kind": "exhibit", "id": "torn-note", "label": "Torn rendezvous note", "need": "eye", "exhibit": "A", "bbox": [1215, 855, 1325, 918] },
+  { "kind": "item", "id": "pocket-watch", "label": "Gold pocket watch", "need": "eye", "bbox": [392, 745, 482, 835] },
+  { "kind": "item", "id": "ticket-punch", "label": "Brass ticket punch", "need": "eye", "bbox": [862, 850, 945, 916] },
+  { "kind": "item", "id": "silver-whistle", "label": "Silver whistle", "need": "eye", "bbox": [1632, 540, 1676, 608] },
+  { "kind": "item", "id": "brass-lantern", "label": "Brass rail lantern", "need": "eye", "bbox": [1608, 765, 1692, 950] },
+  { "kind": "item", "id": "violin-case", "label": "Open violin case", "need": "eye", "bbox": [1750, 735, 2075, 972] },
+  { "kind": "item", "id": "rosin-block", "label": "Amber rosin block", "need": "eye", "bbox": [1845, 965, 1902, 1008] },
+  { "kind": "item", "id": "teacup", "label": "Porcelain teacup", "need": "eye", "bbox": [1346, 838, 1442, 912] },
+  { "kind": "item", "id": "passport", "label": "Green passport", "need": "eye", "bbox": [1545, 1208, 1698, 1300] },
+  { "kind": "item", "id": "opera-glasses", "label": "Pearl opera glasses", "need": "eye", "bbox": [2356, 388, 2498, 438] },
+  { "kind": "item", "id": "fountain-pen", "label": "Emerald fountain pen", "need": "eye", "bbox": [2235, 916, 2395, 946] },
+  { "kind": "item", "id": "clef-cufflink", "label": "Treble-clef cufflink", "need": "loupe", "bbox": [1114, 1230, 1188, 1272] },
+  { "kind": "item", "id": "compartment-key", "label": "Compartment key", "need": "loupe", "bbox": [1954, 982, 2024, 1018] },
+  { "kind": "exhibit", "id": "handle-glow", "label": "Scratched brass latch", "need": "uv", "exhibit": "B", "bbox": [1498, 565, 1608, 668] },
+  { "kind": "trace", "id": "snow-prints", "label": "Melted snow prints", "need": "uv", "bbox": [1528, 1018, 1656, 1185] },
+  { "kind": "trace", "id": "rosin-glow", "label": "Glowing bow rosin", "need": "uv", "bbox": [1805, 818, 1995, 932] },
+  { "kind": "trace", "id": "ink-droplets", "label": "Emerald ink droplets", "need": "uv", "bbox": [1316, 892, 1372, 930] },
+  { "kind": "trace", "id": "cabinet-print", "label": "Gloved handprint", "need": "uv", "bbox": [2222, 1152, 2306, 1318] }
+]

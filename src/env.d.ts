@@ -4,9 +4,8 @@ import type { Action, AppState, Vec2 } from './core/types';
 export type CgAdCallbacks = Readonly<{
   adStarted?: () => void;
   adFinished?: () => void;
-  adError?: (error: unknown) => void;
+  adError?: (e: unknown) => void;
 }>;
-
 export type CgSdk = Readonly<{
   environment?: string;
   init?: () => Promise<void>;
@@ -20,18 +19,12 @@ export type CgSdk = Readonly<{
     addSettingsChangeListener?: (cb: (s: Readonly<{ muteAudio?: boolean }>) => void) => void;
   }>;
   ad?: Readonly<{
-    requestAd?: (type: 'midgame' | 'rewarded', cb: CgAdCallbacks) => void;
+    requestAd?: (t: 'midgame' | 'rewarded', cb: CgAdCallbacks) => void;
     hasAdblock?: () => Promise<boolean>;
   }>;
-  data?: Readonly<{
-    getItem?: (key: string) => string | null;
-    setItem?: (key: string, value: string) => void;
-  }>;
-  user?: Readonly<{
-    addAuthListener?: (cb: () => void) => void;
-  }>;
+  data?: Readonly<{ getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void }>;
+  user?: Readonly<{ addAuthListener?: (cb: () => void) => void }>;
 }>;
-
 export type QaApi = Readonly<{
   state: () => AppState;
   dispatch: (a: Action) => void;
@@ -41,7 +34,6 @@ export type QaApi = Readonly<{
   sdkLog: () => readonly string[];
   audioMuted: () => boolean;
 }>;
-
 declare global {
   interface ImportMetaEnv {
     readonly VITE_PORTAL: string;
