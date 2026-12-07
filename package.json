@@ -1,0 +1,50 @@
+{
+  "name": "busted-hidden-clue-detective",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npx tsc --noEmit && vite build",
+    "build:cg": "npx tsc --noEmit && vite build --mode crazygames --outDir dist-crazygames",
+    "build:cg-basic": "npx tsc --noEmit && vite build --mode crazygames-basic --outDir dist-crazygames-basic",
+    "build:itch": "npx tsc --noEmit && vite build --mode standalone --outDir dist-itch",
+    "build:qa": "npx tsc --noEmit && vite build --mode qa --outDir dist-qa",
+    "preview": "vite preview",
+    "env:check": "node scripts/env-check.mjs",
+    "art:graybox": "node scripts/art/graybox.mjs",
+    "art:ingest": "node scripts/art/ingest.mjs",
+    "art:process": "node scripts/art/process-all.mjs",
+    "art:verify": "node scripts/art/verify-art.mjs",
+    "audio:synth": "node scripts/audio/build-all.mjs",
+    "audio:import": "node scripts/audio/import-pack.mjs",
+    "audio:eleven": "node scripts/audio/eleven-sfx.mjs",
+    "audio:qa": "node scripts/audio/audio-qa.mjs",
+    "content:validate": "node scripts/content/validate-content.mjs",
+    "size": "node scripts/size-report.mjs",
+    "store:covers": "node scripts/capture/covers.mjs",
+    "capture:hover": "node scripts/capture/capture-hover.mjs",
+    "capture:promo": "node scripts/capture/capture-promo.mjs",
+    "promo:compose": "node scripts/capture/compose-promo.mjs",
+    "store:verify": "node scripts/capture/verify-store-assets.mjs",
+    "package": "node scripts/package.mjs",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "gate:0": "node scripts/env-check.mjs && npx tsc --noEmit && npm run build && npm run build:cg-basic && npm run build:cg"
+  },
+  "dependencies": {
+    "@fontsource/bangers": "^5.2.5",
+    "@fontsource/fredoka": "^5.2.6",
+    "@fontsource/special-elite": "^5.2.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "fflate": "^0.8.2",
+    "pixelmatch": "^7.1.0",
+    "pngjs": "^7.0.0",
+    "sharp": "^0.33.5",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}

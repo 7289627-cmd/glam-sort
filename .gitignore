@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-crazygames/
+dist-crazygames-basic/
+dist-itch/
+dist-qa/
+qa-artifacts/
+.env.local
+playwright-report/
+test-results/
+*.tmp

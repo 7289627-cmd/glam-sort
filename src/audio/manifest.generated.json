@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "tier": "B-procedural",
+  "license": "Original In-House Procedural Audio (Commercial-Safe)",
+  "sfx": {
+    "ui.tap": "audio/sfx/ui_tap.mp3",
+    "ui.open": "audio/sfx/ui_open.mp3",
+    "ui.close": "audio/sfx/ui_close.mp3",
+    "ui.toggle": "audio/sfx/ui_toggle.mp3",
+    "clue.found": "audio/sfx/clue_found.mp3",
+    "clue.loupe": "audio/sfx/clue_loupe.mp3",
+    "clue.uv": "audio/sfx/clue_uv.mp3",
+    "clue.fly": "audio/sfx/clue_fly.mp3",
+    "board.pin": "audio/sfx/board_pin.mp3",
+    "board.cross": "audio/sfx/board_cross.mp3",
+    "misclick.soft": "audio/sfx/misclick_soft.mp3",
+    "misclick.bonk": "audio/sfx/misclick_bonk.mp3",
+    "misclick.dizzy": "audio/sfx/misclick_dizzy.mp3",
+    "decoy.quip": "audio/sfx/decoy_quip.mp3",
+    "combo.step": "audio/sfx/combo_step.mp3",
+    "combo.max": "audio/sfx/combo_max.mp3",
+    "loupe.on": "audio/sfx/loupe_on.mp3",
+    "uv.on": "audio/sfx/uv_on.mp3",
+    "biscuit.fetch": "audio/sfx/biscuit_fetch.mp3",
+    "freeze.flash": "audio/sfx/freeze_flash.mp3",
+    "herring.on": "audio/sfx/herring_on.mp3",
+    "hunch.on": "audio/sfx/hunch_on.mp3",
+    "gag.boing": "audio/sfx/gag_boing.mp3",
+    "gag.honk": "audio/sfx/gag_honk.mp3",
+    "gag.burp": "audio/sfx/gag_burp.mp3",
+    "gag.splash": "audio/sfx/gag_splash.mp3",
+    "gag.scratch": "audio/sfx/gag_scratch.mp3",
+    "gag.ding": "audio/sfx/gag_ding.mp3",
+    "gag.bonk": "audio/sfx/gag_bonk.mp3",
+    "accuse.drumroll": "audio/sfx/accuse_drumroll.mp3",
+    "stg.busted": "audio/sfx/stg_busted.mp3",
+    "stg.wrong": "audio/sfx/stg_wrong.mp3",
+    "stars.tick": "audio/sfx/stars_tick.mp3",
+    "gus.coo": "audio/sfx/gus_coo.mp3"
+  },
+  "music": {
+    "bpm": 104,
+    "bars": 8,
+    "preRollS": 2.3076923076923075,
+    "loopLenS": 18.46153846153846,
+    "stems": {
+      "sneaky_l0": "audio/music/sneaky_l0.mp3",
+      "sneaky_l1": "audio/music/sneaky_l1.mp3",
+      "sneaky_l2": "audio/music/sneaky_l2.mp3",
+      "sneaky_l3": "audio/music/sneaky_l3.mp3",
+      "sneaky_tension": "audio/music/sneaky_tension.mp3"
+    }
+  },
+  "amb": {
+    "amb.yacht": "audio/amb/yacht.mp3",
+    "amb.museum": "audio/amb/museum.mp3",
+    "amb.diner": "audio/amb/diner.mp3",
+    "amb.faire": "audio/amb/faire.mp3",
+    "amb.wedding": "audio/amb/wedding.mp3",
+    "amb.submarine": "audio/amb/submarine.mp3"
+  }
+}
