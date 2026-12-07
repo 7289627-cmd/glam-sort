@@ -36,17 +36,12 @@ function dispatchSkill(skill: SkillId, h: UiHooks): void {
     return;
   }
   if (play.kind !== 'hunt') return;
-  if (skill === 'hound' || skill === 'flash') {
-    h.dispatch({ type: 'hunt', a: { kind: 'skill', skill } });
-    return;
+  if (skill === 'hound' || skill === 'flash') h.dispatch({ type: 'hunt', a: { kind: 'skill', skill } });
+  else {
+    const lens =
+      play.hunt.lens.kind === skill ? ({ kind: 'off' } as const) : ({ kind: skill, at: { x: 0.5, y: 0.5 } } as const);
+    h.dispatch({ type: 'hunt', a: { kind: 'lens', lens } });
   }
-  h.dispatch({
-    type: 'hunt',
-    a: {
-      kind: 'lens',
-      lens: play.hunt.lens.kind === skill ? { kind: 'off' } : { kind: skill, at: { x: 0.5, y: 0.5 } },
-    },
-  });
 }
 const UI_ACT: Readonly<Record<string, (arg: string, h: UiHooks) => void>> = {
   startCase: (a, h) => h.dispatch({ type: 'nav', a: { kind: 'start', caseId: asCase(a), day: null } }),
@@ -74,14 +69,18 @@ export function wireUi(root: HTMLElement, hooks: UiHooks): void {
     UI_ACT[act]?.(btn.dataset['arg'] ?? '', hooks);
   });
 }
-export function spawnRing(layer: HTMLElement, pt: Vec2, kind: 'find' | 'miss'): void {
+const QUIPS = ['TEA SPILLED!', 'SO SUS!', 'CAUGHT IN 4K!', 'ICONIC!', 'DRAMA!', 'BUSTED!'];
+let quipIx = 0;
+const popEl = (layer: HTMLElement, spec: readonly [string, string], pos: string, ms: number): void => {
   const el = document.createElement('div');
-  [el.className, el.style.cssText] = [
-    kind === 'find' ? 'fx-ring' : 'fx-miss',
-    `left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px`,
-  ];
+  [el.className, el.textContent, el.style.cssText] = [spec[0], spec[1], pos];
   layer.appendChild(el);
-  window.setTimeout(() => el.remove(), 580);
+  window.setTimeout(() => el.remove(), ms);
+};
+export function spawnRing(layer: HTMLElement, pt: Vec2, kind: 'find' | 'miss'): void {
+  const pos = `left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px`;
+  popEl(layer, [kind === 'find' ? 'fx-ring' : 'fx-miss', ''], pos, 580);
+  if (kind === 'find') popEl(layer, ['quip-pop', QUIPS[quipIx++ % QUIPS.length] ?? 'SO SUS!'], pos, 900);
 }
 export function polaroidStyle(caseId: CaseId, z: ClueZone, boxPx: number): string {
   const [cx, cy, rx, ry] = z.hit;
@@ -100,15 +99,17 @@ export function spawnPolaroid(layer: HTMLElement, pt: Vec2, caseId: CaseId, z: C
   layer.appendChild(card);
   const end = document.querySelector(`[data-slot="${z.id}"]`)?.getBoundingClientRect();
   const [dx, dy] = [end ? end.left + end.width / 2 - pt.x : 0, end ? end.top + end.height / 2 - pt.y : 180];
-  const kf = [
-    { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },
-    { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1, offset: 0.3 },
-    {
-      transform: `translate(calc(-50% + ${dx.toFixed(0)}px),calc(-50% + ${dy.toFixed(0)}px)) scale(.28)`,
-      opacity: 0.2,
-    },
-  ];
-  card.animate(kf, { duration: 600, easing: 'cubic-bezier(.22,.9,.28,1)' });
+  card.animate(
+    [
+      { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1, offset: 0.3 },
+      {
+        transform: `translate(calc(-50% + ${dx.toFixed(0)}px),calc(-50% + ${dy.toFixed(0)}px)) scale(.28)`,
+        opacity: 0.2,
+      },
+    ],
+    { duration: 600, easing: 'cubic-bezier(.22,.9,.28,1)' },
+  );
   window.setTimeout(() => card.remove(), 620);
 }
 export const zoneScreenPos = (cam: Camera, z: ClueZone, reduced: boolean): Vec2 => {
@@ -117,19 +118,21 @@ export const zoneScreenPos = (cam: Camera, z: ClueZone, reduced: boolean): Vec2 
 };
 export function syncBezel(el: HTMLElement, cam: Camera, h: HuntState, lensR: number): void {
   if (h.lens.kind === 'off') return ((el.className = 'lens-bezel hidden'), undefined);
-  const [p, d] = [toScreen(cam, h.lens.at), (lensR / viewRect(cam).w) * cam.w * 2];
+  const [p, d] = [toScreen(cam, h.lens.at), ((lensR / viewRect(cam).w) * cam.w * 2).toFixed(1)];
   [el.className, el.style.cssText] = [
     `lens-bezel ${h.lens.kind}`,
-    `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${d.toFixed(1)}px;height:${d.toFixed(1)}px`,
+    `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${d}px;height:${d}px`,
   ];
 }
+const isGuide = (z: ClueZone, h: HuntState): boolean =>
+  h.light === 'day' && h.found.length === 0 && z.id === 'cocoa-cup';
 function boostPin(z: ClueZone, pos: string, h: HuntState): string {
+  if (isGuide(z, h)) return `<div class="guide-beacon" style="${pos}"><span>TAP ME!</span></div>`;
   if (h.boost.kind === 'hound' && h.boost.target === z.id) return `<div class="paw-ring" style="${pos}"></div>`;
-  return h.boost.kind === 'flash' && h.targets.includes(z.id) && !h.found.includes(z.id)
-    ? `<div class="glint-ring" style="${pos}"></div>`
-    : '';
+  if (h.boost.kind !== 'flash' || h.found.includes(z.id)) return '';
+  return h.targets.includes(z.id) ? `<div class="glint-ring" style="${pos}"></div>` : '';
 }
-export const syncPins = (layer: HTMLElement, ctx: PinCtx): void => {
+export function syncPins(layer: HTMLElement, ctx: PinCtx): void {
   layer.innerHTML = ctx.zones
     .map((z) => {
       const p = zoneScreenPos(ctx.cam, z, ctx.reduced);
@@ -141,4 +144,4 @@ export const syncPins = (layer: HTMLElement, ctx: PinCtx): void => {
       return `${ex}${boostPin(z, pos, ctx.h)}${ctx.qaZones && ctx.h.targets.includes(z.id) ? `<div class="qa-dot" style="${pos}">${z.id}</div>` : ''}`;
     })
     .join('');
-};
+}

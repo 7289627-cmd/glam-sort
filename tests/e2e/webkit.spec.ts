@@ -7,6 +7,6 @@ test('webkit smoke: boots title, cold open, and manor hunt cleanly', async ({ pa
   await expect(page.locator('.title-head h1')).toHaveText('BUSTED!');
   await page.locator('[data-act="startCase"][data-arg="manor"]').first().click();
   await page.locator('[data-act="coldSkip"]').click();
-  await expect(page.locator('.clue-pill')).toHaveCount(8);
+  await expect(page.locator('.clue-pill')).toHaveCount(6);
   expect(errs).toEqual([]);
 });

@@ -15,21 +15,21 @@ let [mode, brushing]: [MiniGameState['game'], boolean] = ['dust', false];
 function drawDust(c: HTMLCanvasElement, brushed: readonly number[]): void {
   const ctx = c.getContext('2d');
   if (!ctx) return;
-  [ctx.fillStyle, ctx.strokeStyle, ctx.lineWidth] = ['#1b1614', '#e8b04a', 2];
+  [ctx.fillStyle, ctx.strokeStyle, ctx.lineWidth] = ['#291140', '#ffd166', 2];
   ctx.fillRect(0, 0, 360, 240);
   for (let r = 12; r < 84; r += 9) {
     ctx.beginPath();
     ctx.ellipse(180, 120, r * 0.72, r, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(130,124,118,0.92)';
+  ctx.fillStyle = 'rgba(225,175,240,0.88)';
   const [cw, ch] = [360 / DUST_COLS, 240 / DUST_ROWS];
   for (let i = 0; i < DUST_COLS * DUST_ROWS; i += 1)
     if (!brushed.includes(i)) ctx.fillRect((i % DUST_COLS) * cw, Math.floor(i / DUST_COLS) * ch, cw + 1, ch + 1);
 }
 function ringCol(i: number, ring: number): string {
-  if (i < ring) return '#33d17a';
-  return i === ring ? '#e8b04a' : '#584b3e';
+  if (i < ring) return '#2ee6d6';
+  return i === ring ? '#ffd166' : '#6e3d94';
 }
 function drawTumbler(c: HTMLCanvasElement, ring: 0 | 1 | 2, deg: readonly [number, number, number]): void {
   const ctx = c.getContext('2d');
@@ -41,12 +41,12 @@ function drawTumbler(c: HTMLCanvasElement, ring: 0 | 1 | 2, deg: readonly [numbe
     ctx.beginPath();
     ctx.arc(180, 120, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#fff3cf';
+    ctx.fillStyle = '#fff5cf';
     ctx.beginPath();
     ctx.arc(180 + Math.cos(rad) * r, 120 + Math.sin(rad) * r, 8, 0, Math.PI * 2);
     ctx.fill();
   });
-  [ctx.fillStyle] = ['#e0485a'];
+  ctx.fillStyle = '#ff4d7d';
   ctx.fillRect(177, 0, 6, 22);
 }
 function brushCells(c: HTMLCanvasElement, e: PointerEvent): readonly number[] {

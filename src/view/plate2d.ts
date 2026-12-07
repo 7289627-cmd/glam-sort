@@ -1,43 +1,24 @@
 import { MAG } from '../core/hunt';
 import type { PlateFrame, PlateImgs, PlateRenderer } from './plateGl';
 
-const drawCrop = (ctx: CanvasRenderingContext2D, img: HTMLImageElement, v: PlateFrame['view']): void =>
-  ctx.drawImage(
-    img,
-    v.x0 * img.naturalWidth,
-    v.y0 * img.naturalHeight,
-    v.w * img.naturalWidth,
-    v.h * img.naturalHeight,
-    0,
-    0,
-    ctx.canvas.width,
-    ctx.canvas.height,
-  );
+function drawCrop(ctx: CanvasRenderingContext2D, img: HTMLImageElement, v: PlateFrame['view']): void {
+  const [iw, ih, cw, ch] = [img.naturalWidth, img.naturalHeight, ctx.canvas.width, ctx.canvas.height];
+  ctx.drawImage(img, v.x0 * iw, v.y0 * ih, v.w * iw, v.h * ih, 0, 0, cw, ch);
+}
 function drawLens(ctx: CanvasRenderingContext2D, imgs: PlateImgs, f: PlateFrame): void {
   if (f.lens.kind === 'off') return;
   const [cw, ch] = [ctx.canvas.width, ctx.canvas.height];
-  const [cx, cy, r] = [
-    ((f.lens.at.x - f.view.x0) / f.view.w) * cw,
-    ((f.lens.at.y - f.view.y0) / f.view.h) * ch,
-    (f.lensR / f.view.w) * cw,
-  ];
+  const [cx, cy] = [((f.lens.at.x - f.view.x0) / f.view.w) * cw, ((f.lens.at.y - f.view.y0) / f.view.h) * ch];
+  const r = (f.lensR / f.view.w) * cw;
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
   if (f.lens.kind === 'loupe') {
-    const [img, sw] = [imgs.plate, (f.lensR * 2 * imgs.plate.naturalWidth) / MAG];
-    ctx.drawImage(
-      img,
-      f.lens.at.x * img.naturalWidth - sw / 2,
-      f.lens.at.y * img.naturalHeight - sw / 2,
-      sw,
-      sw,
-      cx - r,
-      cy - r,
-      r * 2,
-      r * 2,
-    );
+    const img = imgs.plate;
+    const sw = (f.lensR * 2 * img.naturalWidth) / MAG;
+    const [sx, sy] = [f.lens.at.x * img.naturalWidth - sw / 2, f.lens.at.y * img.naturalHeight - sw / 2];
+    ctx.drawImage(img, sx, sy, sw, sw, cx - r, cy - r, r * 2, r * 2);
   } else drawCrop(ctx, imgs.uv, f.view);
   ctx.restore();
 }

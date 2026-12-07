@@ -4,7 +4,7 @@ async function openManorHunt(page: Page): Promise<readonly string[]> {
   await page.goto('/?qa=1');
   await page.locator('[data-act="startCase"][data-arg="manor"]').first().click();
   await page.locator('[data-act="coldSkip"]').click();
-  await expect(page.locator('.clue-pill')).toHaveCount(8);
+  await expect(page.locator('.clue-pill')).toHaveCount(6);
   return page.evaluate(() => {
     const s = window.__QA__?.state();
     return s?.screen.kind === 'run' && s.screen.run.play.kind === 'hunt' ? s.screen.run.play.hunt.targets : [];

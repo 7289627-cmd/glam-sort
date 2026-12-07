@@ -60,13 +60,9 @@ function resize(): void {
 function ensureCase(id: CaseId): void {
   if (loaded.id === id && loaded.imgs) return;
   loaded = { id, imgs: null };
-  void Promise.all([
-    loadImg(`./cases/${id}/plate.webp`),
-    loadImg(`./cases/${id}/uv.webp`),
-    loadImg(`./cases/${id}/depth.webp`),
-  ])
+  void Promise.all(['plate', 'uv', 'depth'].map((k) => loadImg(`./cases/${id}/${k}.webp`)))
     .then(([plate, uv, depth]) => {
-      if (loaded.id !== id) return;
+      if (loaded.id !== id || !plate || !uv || !depth) return;
       loaded = { id, imgs: { plate, uv, depth } };
       renderer?.upload({ plate, uv, depth });
     })
@@ -118,9 +114,8 @@ export function initStage(opts: StageOpts): void {
   const q = new URLSearchParams(window.location.search);
   flags = { lock: false, freeze: q.get('freeze') === '1', qa: q.get('zones') === '1' };
   opts.root.innerHTML = '';
-  const c = document.createElement('canvas');
+  const c = opts.root.appendChild(document.createElement('canvas'));
   c.className = 'scene-canvas';
-  opts.root.appendChild(c);
   els = {
     c,
     pins: mk(opts.root, 'pins-layer'),

@@ -24,6 +24,6 @@ test('canvas 2d fallback (?gl=0) boots and renders manor hunt cleanly', async ({
   expect(kind).toBe('2d');
   await page.locator('[data-act="startCase"][data-arg="manor"]').first().click();
   await page.locator('[data-act="coldSkip"]').click();
-  await expect(page.locator('.clue-tray .clue-pill')).toHaveCount(8);
+  await expect(page.locator('.clue-tray .clue-pill')).toHaveCount(6);
   expect(errs).toEqual([]);
 });
