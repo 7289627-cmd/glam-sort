@@ -1,5 +1,5 @@
 import { initGame, isActivePlay, step } from './core/engine';
-import type { Action, BoosterId, GameState } from './core/types';
+import type { Action, BoosterId, FxEvent, GameState } from './core/types';
 import { loadSave, storeSave } from './platform/save';
 import {
   canRewarded,
@@ -14,25 +14,24 @@ import {
 } from './platform/sdk';
 import { emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
 import { playFxSound, setPortalMuted, setUserMuted, unlockAudio } from './view/sound';
-import { patchClock, renderApp } from './view/ui';
+import { patchLiveHud, renderApp } from './view/ui';
 
 let state: GameState = initGame(loadSave(readData));
 let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
+let shownScore = 0;
 
 function renderKey(s: GameState): string {
-  return JSON.stringify([
-    s.spec.level,
-    s.cubbies,
-    s.tray,
-    s.vip,
-    s.freezeLeft > 0,
-    s.combo,
-    s.cleared,
-    s.modal,
-    s.save,
-    canRewarded(),
-  ]);
+  return JSON.stringify([s.spec.level, s.cubbies, s.tray, s.combo, s.cleared, s.modal, s.save, canRewarded()]);
+}
+
+function pulseClass(sel: string, cls: string, ms: number): void {
+  const el = uiRoot?.querySelector(sel);
+  if (!(el instanceof HTMLElement)) return;
+  el.classList.remove(cls);
+  el.getBoundingClientRect();
+  el.classList.add(cls);
+  window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
 function paint(): void {
@@ -40,9 +39,20 @@ function paint(): void {
   const k = renderKey(state);
   if (k !== lastRender) {
     lastRender = k;
-    uiRoot.innerHTML = renderApp(state, canRewarded());
+    uiRoot.innerHTML = renderApp(state, canRewarded(), shownScore);
   } else {
-    patchClock(uiRoot, state);
+    patchLiveHud(uiRoot, state, shownScore);
+  }
+}
+
+function handleFx(fx: readonly FxEvent[]): void {
+  emitFx(fx);
+  for (const ev of fx) {
+    playFxSound(ev);
+    if (ev.kind === 'pop') {
+      pulseClass('.cabinet', ev.combo >= 3 ? 'shake-big' : 'shake', 260);
+      pulseClass('.score-hero', 'bump', 240);
+    } else if (ev.kind === 'win') happytime();
   }
 }
 
@@ -50,18 +60,13 @@ function dispatch(a: Action): void {
   const prevSave = state.save;
   const res = step(state, a);
   state = res.state;
+  if (state.score < shownScore) shownScore = state.score;
   if (state.save !== prevSave) {
     setUserMuted(state.save.muted);
     storeSave(writeData, state.save);
   }
   setLive(isActivePlay(state));
-  if (res.fx.length > 0) {
-    emitFx(res.fx);
-    for (const ev of res.fx) {
-      playFxSound(ev);
-      if (ev.kind === 'win') happytime();
-    }
-  }
+  if (res.fx.length > 0) handleFx(res.fx);
   if (res.ad === 'midgame') {
     void requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }));
   }
@@ -73,8 +78,7 @@ async function runRewarded(onDone: () => void): Promise<void> {
   if (out === 'finished') onDone();
 }
 
-const asBooster = (v: string): BoosterId | null =>
-  v === 'undo' || v === 'magnet' || v === 'shuffle' || v === 'freeze' ? v : null;
+const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
 
 function asSlot(v: string): 0 | 1 | 2 {
   if (v === '1') return 1;
@@ -127,10 +131,12 @@ async function boot(): Promise<void> {
     (m) => setPortalMuted(m),
     () => {
       state = initGame(loadSave(readData));
+      shownScore = state.score;
       paint();
     },
   );
   state = initGame(loadSave(readData));
+  shownScore = state.score;
   setUserMuted(state.save.muted);
   if (import.meta.env.MODE === 'qa') {
     window.__QA__ = { state: () => state, dispatch, sdkLog };
@@ -142,6 +148,9 @@ async function boot(): Promise<void> {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     if (dt > 0) {
+      if (shownScore < state.score) {
+        shownScore = Math.min(state.score, shownScore + Math.max(120, (state.score - shownScore) * 8) * dt);
+      }
       dispatch({ type: 'tick', dt });
       tickFx(dt);
     }

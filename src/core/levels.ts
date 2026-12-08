@@ -1,107 +1,49 @@
-import { ITEMS, type Cubby, type ItemKind, type LevelSpec, type Row3, type SlotItem } from './types';
-
-const CHAPTERS: readonly string[] = [
-  'Vanity Warm-Up',
-  'Boba & Bakery',
-  'Ribbon Boutique',
-  'Penthouse Closet',
-  'Velvet Perfume Bar',
-  'VIP Gala Vault',
-  'Pop-Star Dressing Room',
-  'Secret Clue Shelf',
-  'Diamond Lounge',
-  'Runway Backstage',
-  'Crystal Café',
-  'Grand Glam Finale',
-];
+import { ITEMS } from './types';
+import type { Cubby, ItemKind, LevelSpec, Row3, SlotItem } from './types';
 
 export function nextRand(seed: number): readonly [number, number] {
-  const s = (seed + 0x6d2b79f5) >>> 0;
-  let t = Math.imul(s ^ (s >>> 15), 1 | s);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, s];
+  const s = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return [s / 4294967296, s];
 }
 
-export function shuffleArr<T>(items: readonly T[], seed: number): readonly [readonly T[], number] {
-  const out = [...items];
+export function shuffleArr<T>(arr: readonly T[], seed: number): readonly [readonly T[], number] {
+  const out = [...arr];
   let s = seed;
   for (let i = out.length - 1; i > 0; i -= 1) {
     const [r, ns] = nextRand(s);
     s = ns;
     const j = Math.floor(r * (i + 1));
-    const [a, b] = [out[i], out[j]];
+    const a = out[i];
+    const b = out[j];
     if (a !== undefined && b !== undefined) [out[i], out[j]] = [b, a];
   }
   return [out, s];
 }
 
-function lockCount(lv: number): number {
-  if (lv >= 7) return 2;
-  return lv >= 3 ? 1 : 0;
-}
-
-const EARLY: readonly LevelSpec[] = [
-  {
-    level: 1,
-    name: 'Vanity Warm-Up',
-    cols: 2,
-    rows: 3,
-    layers: 2,
-    kinds: 5,
-    triples: 8,
-    locks: 0,
-    seconds: 90,
-    vip: false,
-  },
-  {
-    level: 2,
-    name: 'Boba & Bakery',
-    cols: 2,
-    rows: 3,
-    layers: 2,
-    kinds: 7,
-    triples: 10,
-    locks: 0,
-    seconds: 95,
-    vip: true,
-  },
-  {
-    level: 3,
-    name: 'Ribbon Boutique',
-    cols: 2,
-    rows: 3,
-    layers: 2,
-    kinds: 8,
-    triples: 11,
-    locks: 1,
-    seconds: 100,
-    vip: true,
-  },
+const LEVELS: readonly LevelSpec[] = [
+  { level: 1, cols: 2, rows: 3, layers: 2, kinds: 5, triples: 8 },
+  { level: 2, cols: 2, rows: 3, layers: 2, kinds: 6, triples: 10 },
+  { level: 3, cols: 3, rows: 3, layers: 2, kinds: 8, triples: 12 },
+  { level: 4, cols: 3, rows: 3, layers: 2, kinds: 9, triples: 14 },
+  { level: 5, cols: 3, rows: 3, layers: 3, kinds: 10, triples: 16 },
+  { level: 6, cols: 3, rows: 3, layers: 3, kinds: 12, triples: 18 },
+  { level: 7, cols: 3, rows: 4, layers: 2, kinds: 12, triples: 20 },
+  { level: 8, cols: 3, rows: 4, layers: 3, kinds: 14, triples: 22 },
+  { level: 9, cols: 3, rows: 4, layers: 3, kinds: 15, triples: 24 },
+  { level: 10, cols: 3, rows: 4, layers: 3, kinds: 16, triples: 26 },
+  { level: 11, cols: 3, rows: 4, layers: 3, kinds: 17, triples: 28 },
+  { level: 12, cols: 3, rows: 4, layers: 3, kinds: 18, triples: 30 },
 ];
 
 export function levelSpec(level: number): LevelSpec {
-  const lv = Math.max(1, Math.floor(level));
-  const early = EARLY[lv - 1];
-  if (early) return early;
-  const base = CHAPTERS[(lv - 1) % CHAPTERS.length] ?? 'Glam Boutique';
-  const layers: 2 | 3 = lv >= 6 ? 3 : 2;
-  return {
-    level: lv,
-    name: lv > 12 ? `${base} ★${lv}` : base,
-    cols: 3,
-    rows: 3,
-    layers,
-    kinds: Math.min(ITEMS.length, 7 + lv),
-    triples: Math.min(layers === 3 ? 22 : 16, 10 + lv),
-    locks: lockCount(lv),
-    seconds: Math.max(85, 118 - Math.min(28, lv * 2)),
-    vip: true,
-  };
+  const preset = LEVELS[level - 1];
+  if (preset) return preset;
+  return { level, cols: 3, rows: 4, layers: 3, kinds: 18, triples: Math.min(34, 28 + (level % 6)) };
 }
 
-function buildItemPool(spec: LevelSpec, seed: number): readonly [readonly ItemKind[], number] {
-  const [picked, s1] = spec.level === 1 ? [ITEMS.slice(0, spec.kinds), seed] : shuffleArr(ITEMS, seed);
-  const active = picked.slice(0, spec.kinds);
+function buildPool(spec: LevelSpec, seed: number): readonly [readonly ItemKind[], number] {
+  const [mixed, s1] = spec.level === 1 ? [ITEMS, seed] : shuffleArr(ITEMS, seed);
+  const active = mixed.slice(0, Math.min(spec.kinds, ITEMS.length));
   const pool: ItemKind[] = [];
   for (let i = 0; i < spec.triples; i += 1) {
     const k = active[i % active.length] ?? 'latte';
@@ -156,24 +98,14 @@ function fillLayers(
   return [grid, offset + 1];
 }
 
-function cubbyLock(id: number, count: number, locks: number): number {
-  if (id < count - locks) return 0;
-  return id === count - 1 ? 2 : 1;
-}
-
 export function buildBoard(spec: LevelSpec, seed: number): readonly [readonly Cubby[], number, number] {
   const count = spec.cols * spec.rows;
-  const [pool, s1] = buildItemPool(spec, seed);
-  const [allLayers, uid] = fillLayers(pool, count, spec.layers);
-  const raw = allLayers.map((layers, id): Cubby => ({ id, lock: cubbyLock(id, count, spec.locks), layers }));
-  return [spec.level === 1 ? fixLevel1Tutorial(raw) : raw, s1, uid];
-}
-
-export function pickVip(cubbies: readonly Cubby[], seed: number): readonly [ItemKind | null, number] {
-  const counts = new Map<ItemKind, number>();
-  for (const it of allItems(cubbies)) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
-  const elig = [...counts.entries()].filter(([, n]) => n >= 3).map(([k]) => k);
-  if (elig.length === 0) return [null, seed];
-  const [r, ns] = nextRand(seed);
-  return [elig[Math.floor(r * elig.length)] ?? null, ns];
+  const [pool, s1] = buildPool(spec, seed);
+  const [grid, nextUid] = fillLayers(pool, count, spec.layers);
+  const base: Cubby[] = grid.map((layers, id) => ({
+    id,
+    layers: layers.length > 0 ? layers : [[null, null, null]],
+  }));
+  const cubbies = spec.level === 1 ? fixLevel1Tutorial(base) : base;
+  return [cubbies, s1, nextUid];
 }

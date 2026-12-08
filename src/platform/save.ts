@@ -1,50 +1,55 @@
-import type { SaveState } from '../core/types';
+import type { Charges, SaveState } from '../core/types';
 
-const KEY = 'glam_sort_v3';
-const isObj = (x: unknown): x is Readonly<Record<string, unknown>> => typeof x === 'object' && x !== null;
-const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
-const cap = (v: unknown, fb: number): number => Math.max(0, Math.min(9999, Math.floor(num(v, fb))));
+export const SAVE_KEY = 'glam_sort_save_v4';
 
 export const defaultSave = (): SaveState => ({
-  v: 3,
+  v: 4,
   level: 1,
+  bestScore: 0,
   coins: 0,
-  streak: 0,
-  charges: { undo: 3, magnet: 2, shuffle: 2, freeze: 2 },
+  charges: { undo: 3, magnet: 2, shuffle: 2 },
   muted: false,
 });
 
-export function parseSave(raw: unknown): SaveState {
-  if (!isObj(raw) || raw['v'] !== 3) return defaultSave();
-  const c = isObj(raw['charges']) ? raw['charges'] : {};
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const intOr = (v: unknown, fb: number, min = 0): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.floor(v)) : fb;
+
+function parseCharges(v: unknown, fb: Charges): Charges {
+  if (!isRec(v)) return fb;
   return {
-    v: 3,
-    level: Math.max(1, cap(raw['level'], 1)),
-    coins: cap(raw['coins'], 0),
-    streak: cap(raw['streak'], 0),
-    charges: {
-      undo: cap(c['undo'], 3),
-      magnet: cap(c['magnet'], 2),
-      shuffle: cap(c['shuffle'], 2),
-      freeze: cap(c['freeze'], 2),
-    },
+    undo: intOr(v['undo'], fb.undo),
+    magnet: intOr(v['magnet'], fb.magnet),
+    shuffle: intOr(v['shuffle'], fb.shuffle),
+  };
+}
+
+export function parseSave(raw: unknown): SaveState {
+  const fb = defaultSave();
+  if (!isRec(raw) || raw['v'] !== 4) return fb;
+  return {
+    v: 4,
+    level: intOr(raw['level'], fb.level, 1),
+    bestScore: intOr(raw['bestScore'], fb.bestScore),
+    coins: intOr(raw['coins'], fb.coins),
+    charges: parseCharges(raw['charges'], fb.charges),
     muted: raw['muted'] === true,
   };
 }
 
 export function loadSave(read: (k: string) => string | null): SaveState {
   try {
-    const t = read(KEY);
-    return t !== null && t !== '' ? parseSave(JSON.parse(t)) : defaultSave();
+    const raw = read(SAVE_KEY);
+    return raw !== null ? parseSave(JSON.parse(raw)) : defaultSave();
   } catch {
     return defaultSave();
   }
 }
 
-export function storeSave(write: (k: string, v: string) => void, save: SaveState): void {
+export function storeSave(write: (k: string, v: string) => void, s: SaveState): void {
   try {
-    write(KEY, JSON.stringify(save));
+    write(SAVE_KEY, JSON.stringify(s));
   } catch {
-    return;
+    // Ignore quota errors in sandboxed iframes
   }
 }

@@ -20,52 +20,46 @@ export const ITEMS = [
 ] as const;
 
 export type ItemKind = (typeof ITEMS)[number];
-export type BoosterId = 'undo' | 'magnet' | 'shuffle' | 'freeze';
+export type BoosterId = 'undo' | 'magnet' | 'shuffle';
 export type Stars = 1 | 2 | 3;
 export type Charges = Readonly<Record<BoosterId, number>>;
 
 export type SlotItem = Readonly<{ uid: number; kind: ItemKind }>;
 export type Row3 = readonly [SlotItem | null, SlotItem | null, SlotItem | null];
-export type Cubby = Readonly<{ id: number; lock: number; layers: readonly Row3[] }>;
+export type Cubby = Readonly<{ id: number; layers: readonly Row3[] }>;
 export type TrayItem = Readonly<{ uid: number; kind: ItemKind; fromCubby: number; fromSlot: 0 | 1 | 2 }>;
 
 export type LevelSpec = Readonly<{
   level: number;
-  name: string;
   cols: 2 | 3;
   rows: 3 | 4;
   layers: 2 | 3;
   kinds: number;
   triples: number;
-  locks: number;
-  seconds: number;
-  vip: boolean;
 }>;
 
 export type Modal =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'title' }>
   | Readonly<{ kind: 'pause' }>
-  | Readonly<{ kind: 'revive'; reason: 'tray' | 'time' }>
-  | Readonly<{ kind: 'win'; stars: Stars; coins: number; doubled: boolean }>;
+  | Readonly<{ kind: 'revive' }>
+  | Readonly<{ kind: 'win'; stars: Stars; coins: number; doubled: boolean; isBest: boolean }>;
 
 export type FxEvent =
-  | Readonly<{ kind: 'fly'; item: ItemKind; fromCubby: number; fromSlot: 0 | 1 | 2; toSlot: number }>
-  | Readonly<{ kind: 'pop'; item: ItemKind; slots: readonly number[]; combo: number; vip: boolean; coins: number }>
-  | Readonly<{ kind: 'unlock'; cubbyId: number }>
+  | Readonly<{ kind: 'fly'; item: ItemKind; fromCubby: number; fromSlot: 0 | 1 | 2; toSlot: number; pair: boolean }>
+  | Readonly<{ kind: 'pop'; item: ItemKind; slots: readonly number[]; combo: number; pts: number; coins: number }>
   | Readonly<{ kind: 'reveal'; cubbyId: number }>
   | Readonly<{ kind: 'shuffle' }>
-  | Readonly<{ kind: 'freeze' }>
   | Readonly<{ kind: 'undo' }>
   | Readonly<{ kind: 'win' }>
   | Readonly<{ kind: 'fail' }>
   | Readonly<{ kind: 'warn' }>;
 
 export type SaveState = Readonly<{
-  v: 3;
+  v: 4;
   level: number;
+  bestScore: number;
   coins: number;
-  streak: number;
   charges: Charges;
   muted: boolean;
 }>;
@@ -75,12 +69,9 @@ export type GameState = Readonly<{
   spec: LevelSpec;
   cubbies: readonly Cubby[];
   tray: readonly TrayItem[];
-  vip: ItemKind | null;
-  timeLeft: number;
-  freezeLeft: number;
+  score: number;
   combo: number;
   comboLeft: number;
-  score: number;
   cleared: number;
   totalTriples: number;
   revived: boolean;
