@@ -1,5 +1,6 @@
 import { ITEMS } from '../core/types';
 import type { FxEvent } from '../core/types';
+import { addTrailGlint, drawGlints, drawPetals, seedPetals } from './ambient';
 
 type Flyer = { img: HTMLImageElement; x0: number; y0: number; x1: number; y1: number; t: number; dur: number };
 type Spark = {
@@ -17,10 +18,9 @@ type Spark = {
 };
 type Ring = { x: number; y: number; r: number; maxR: number; life: number; max: number; col: string };
 type Banner = { text: string; sub: string; x: number; y: number; t: number; dur: number; col: string; big: boolean };
-type Mote = { x: number; y: number; vy: number; r: number; a: number; ph: number };
 
 const COLORS = ['#ff3b7f', '#ffd166', '#38bdf8', '#22d3ee', '#c084fc', '#4ade80'] as const;
-const CALLOUTS = ['SWEET!', 'GOOD!', 'GREAT!', 'AMAZING!', 'UNBELIEVABLE!', 'GLAM FEVER!!'] as const;
+const CALLOUTS = ['SWEET!', 'GORGEOUS!', 'FABULOUS!', 'AMAZING!', 'GLAM FEVER!!'] as const;
 
 let cvs: HTMLCanvasElement | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
@@ -30,7 +30,6 @@ let flyers: Flyer[] = [];
 let sparks: Spark[] = [];
 let rings: Ring[] = [];
 let banners: Banner[] = [];
-const motes: Mote[] = [];
 const imgs = new Map<string, HTMLImageElement>();
 
 function loadImg(key: string, src: string): void {
@@ -42,20 +41,6 @@ function loadImg(key: string, src: string): void {
 export function preloadItems(): void {
   for (const k of ITEMS) loadImg(k, `./items/${k}.webp`);
   for (const u of ['star', 'coin', 'fire']) loadImg(u, `./ui/${u}.webp`);
-}
-
-function seedMotes(): void {
-  if (motes.length > 0 || vw <= 0) return;
-  for (let i = 0; i < 18; i += 1) {
-    motes.push({
-      x: (i / 18) * vw,
-      y: ((i * 73) % 100) * 0.01 * vh,
-      vy: 10 + (i % 4) * 5,
-      r: 2 + (i % 3),
-      a: 0.3 + (i % 4) * 0.12,
-      ph: i * 1.1,
-    });
-  }
 }
 
 export function mountFxCanvas(host: HTMLElement): void {
@@ -71,7 +56,7 @@ export function mountFxCanvas(host: HTMLElement): void {
     cvs.width = Math.round(vw * dpr);
     cvs.height = Math.round(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    seedMotes();
+    seedPetals(vw, vh);
   };
   fit();
   window.addEventListener('resize', fit);
@@ -119,8 +104,8 @@ function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
   const [mx, my] = popMid(ev.slots);
   const big = ev.combo >= 2;
   const col = big ? '#ffd166' : '#ff5e96';
-  rings.push({ x: mx, y: my, r: 16, maxR: big ? 135 : 95, life: 0.38, max: 0.38, col });
-  burstAt(mx, my, big ? 30 : 20, big ? 310 : 240);
+  rings.push({ x: mx, y: my, r: 16, maxR: big ? 145 : 100, life: 0.38, max: 0.38, col });
+  burstAt(mx, my, big ? 32 : 22, big ? 320 : 240);
   const label = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'SWEET!';
   banners = [{ text: label, sub: `+${ev.pts}`, x: mx, y: my - 32, t: 0, dur: 0.95, col, big }];
 }
@@ -139,27 +124,13 @@ export function emitFx(events: readonly FxEvent[]): void {
     else if (ev.kind === 'win') {
       flyers = [];
       banners = [];
-      burstAt(vw * 0.22, vh * 0.34, 28, 340);
-      burstAt(vw * 0.78, vh * 0.34, 28, 340);
+      burstAt(vw * 0.22, vh * 0.34, 30, 340);
+      burstAt(vw * 0.78, vh * 0.34, 30, 340);
     }
   }
 }
 
-function drawMotes(c: CanvasRenderingContext2D, dt: number): void {
-  for (const m of motes) {
-    m.y -= m.vy * dt;
-    m.ph += dt * 1.6;
-    if (m.y < -12) m.y = vh + 12;
-    c.globalAlpha = m.a * (0.65 + 0.35 * Math.sin(m.ph));
-    c.fillStyle = '#fff5d6';
-    c.beginPath();
-    c.arc(m.x + Math.sin(m.ph) * 14, m.y, m.r, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-}
-
-function drawRings(c: CanvasRenderingContext2D, dt: number): void {
+function drawRingsAndFlyers(c: CanvasRenderingContext2D, dt: number): void {
   rings = rings.filter((g) => (g.life -= dt) > 0);
   for (const g of rings) {
     const u = 1 - g.life / g.max;
@@ -171,9 +142,6 @@ function drawRings(c: CanvasRenderingContext2D, dt: number): void {
     c.stroke();
   }
   c.globalAlpha = 1;
-}
-
-function drawFlyers(c: CanvasRenderingContext2D, dt: number): void {
   flyers = flyers.filter((f) => (f.t += dt) < f.dur);
   for (const f of flyers) {
     const u = Math.min(1, f.t / f.dur);
@@ -181,6 +149,7 @@ function drawFlyers(c: CanvasRenderingContext2D, dt: number): void {
     const x = f.x0 + (f.x1 - f.x0) * e;
     const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 76;
     const sz = 72 * (1 + Math.sin(u * Math.PI) * 0.28);
+    addTrailGlint(x, y);
     if (f.img.naturalWidth > 0) c.drawImage(f.img, x - sz / 2, y - sz / 2, sz, sz);
   }
 }
@@ -235,9 +204,9 @@ function drawBanners(c: CanvasRenderingContext2D, dt: number): void {
 export function tickFx(dt: number): void {
   if (!ctx) return;
   ctx.clearRect(0, 0, vw, vh);
-  drawMotes(ctx, dt);
-  drawRings(ctx, dt);
-  drawFlyers(ctx, dt);
+  drawPetals(ctx, dt, vw, vh);
+  drawRingsAndFlyers(ctx, dt);
+  drawGlints(ctx, dt);
   drawSparks(ctx, dt);
   drawBanners(ctx, dt);
 }

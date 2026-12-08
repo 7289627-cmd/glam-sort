@@ -30,7 +30,8 @@ function renderSlot(c: Cubby, slot: 0 | 1 | 2, guide: boolean, pairs: ReadonlySe
   const glow = !hint && pairs.has(it.kind);
   const tag = hint ? '<span class="tap-tag">TAP!</span>' : '';
   const cls = `slot item-btn${hint ? ' guide' : ''}${glow ? ' pair-glow' : ''}`;
-  return `<button class="${cls}" data-act="pick" data-cubby="${c.id}" data-slot="${slot}" aria-label="${it.kind}">${tag}<img src="./items/${it.kind}.webp" alt="${it.kind}" draggable="false" /></button>`;
+  const delay = ((c.id * 3 + slot) * 0.37).toFixed(2);
+  return `<button class="${cls}" style="--d:${delay}s" data-act="pick" data-cubby="${c.id}" data-slot="${slot}" aria-label="${it.kind}">${tag}<img src="./items/${it.kind}.webp" alt="${it.kind}" draggable="false" /></button>`;
 }
 
 function renderCubby(c: Cubby, guide: boolean, pairs: ReadonlySet<ItemKind>): string {
@@ -101,7 +102,7 @@ function renderModal(s: GameState, canAd: boolean): string {
   const m = s.modal;
   if (m.kind === 'none') return '';
   if (m.kind === 'title') {
-    return `<div class="modal-backdrop"><div class="card hero-card"><div class="pill-tag">TRIPLE MATCH 3D</div><h1>GLAM SORT!</h1><p class="lead">Match <b>3 glossy 3D items</b> to blast shelves &amp; trigger <b>Fever Combos!</b></p><div class="hero-preview"><img src="./items/latte.webp" alt=""/><img src="./items/perfume.webp" alt=""/><img src="./items/crown.webp" alt=""/></div><button class="cta-btn pink" data-act="start">${IC.play} PLAY LEVEL ${s.spec.level}</button><div class="hero-meta"><span>${icon3d('star')} Best ${s.save.bestScore.toLocaleString()}</span><span>${icon3d('coin')} ${s.save.coins}</span></div></div></div>`;
+    return `<div class="modal-backdrop"><div class="card hero-card"><h1 class="sr-only">GLAM SORT!</h1><img class="hero-logo" src="./ui/logo.webp" alt="GLAM SORT!" draggable="false"/><p class="lead">Match <b>3 glowing 3D items</b> to blast shelves &amp; unleash <b>Glam Fever!</b></p><div class="hero-preview"><img src="./items/latte.webp" alt=""/><img src="./items/perfume.webp" alt=""/><img src="./items/crown.webp" alt=""/></div><button class="cta-btn pink" data-act="start">${IC.play} PLAY LEVEL ${s.spec.level}</button><div class="hero-meta"><span>${icon3d('star')} Best ${s.save.bestScore.toLocaleString()}</span><span>${icon3d('coin')} ${s.save.coins}</span></div></div></div>`;
   }
   if (m.kind === 'pause') {
     return `<div class="modal-backdrop"><div class="card"><h2>PAUSED</h2><p class="lead">Level ${s.spec.level} · Score ${s.score.toLocaleString()}</p><div class="btn-stack"><button class="cta-btn pink" data-act="resume">Resume</button><button class="cta-btn ghost" data-act="restart">Restart Level</button><button class="cta-btn ghost" data-act="mute">${s.save.muted ? 'Unmute Sound' : 'Mute Sound'}</button></div></div></div>`;
