@@ -13,7 +13,15 @@ import {
   writeData,
 } from './platform/sdk';
 import { emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
-import { playFxSound, playUiClick, setPortalMuted, setUserMuted, unlockAudio } from './view/sound';
+import {
+  playFxSound,
+  playUiClick,
+  preloadAudio,
+  setBgmActive,
+  setPortalMuted,
+  setUserMuted,
+  unlockAudio,
+} from './view/sound';
 import { patchLiveHud, renderApp } from './view/ui';
 
 let state: GameState = initGame(loadSave(readData));
@@ -65,7 +73,9 @@ function dispatch(a: Action): void {
     setUserMuted(state.save.muted);
     storeSave(writeData, state.save);
   }
-  setLive(isActivePlay(state));
+  const active = isActivePlay(state);
+  setLive(active);
+  setBgmActive(active && !document.hidden);
   if (res.fx.length > 0) handleFx(res.fx);
   if (res.ad === 'midgame') {
     void requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }));
@@ -116,35 +126,7 @@ function onUiClick(e: Event): void {
   UI_ACT[act]?.(el);
 }
 
-async function boot(): Promise<void> {
-  const app = document.getElementById('app');
-  if (!app) return;
-  app.innerHTML = '';
-  uiRoot = document.createElement('div');
-  uiRoot.className = 'ui-root';
-  app.appendChild(uiRoot);
-  mountFxCanvas(app);
-  preloadItems();
-  uiRoot.addEventListener('click', onUiClick);
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.modal.kind === 'none') dispatch({ type: 'pause', on: true });
-  });
-  await initSdk(
-    (m) => setPortalMuted(m),
-    () => {
-      state = initGame(loadSave(readData));
-      shownScore = state.score;
-      paint();
-    },
-  );
-  state = initGame(loadSave(readData));
-  shownScore = state.score;
-  setUserMuted(state.save.muted);
-  if (import.meta.env.MODE === 'qa') {
-    window.__QA__ = { state: () => state, dispatch, sdkLog };
-  }
-  loadingStop();
-  paint();
+function startLoop(): void {
   let last = performance.now();
   const loop = (now: number): void => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -159,6 +141,39 @@ async function boot(): Promise<void> {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+async function boot(): Promise<void> {
+  const app = document.getElementById('app');
+  if (!app) return;
+  app.innerHTML = '';
+  uiRoot = document.createElement('div');
+  uiRoot.className = 'ui-root';
+  app.appendChild(uiRoot);
+  mountFxCanvas(app);
+  preloadItems();
+  preloadAudio();
+  uiRoot.addEventListener('pointerdown', () => unlockAudio(), { passive: true });
+  uiRoot.addEventListener('click', onUiClick);
+  document.addEventListener('visibilitychange', () => setBgmActive(isActivePlay(state) && !document.hidden));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.modal.kind === 'none') dispatch({ type: 'pause', on: true });
+  });
+  await initSdk(
+    (m) => setPortalMuted(m),
+    () => {
+      state = initGame(loadSave(readData));
+      shownScore = state.score;
+      paint();
+    },
+  );
+  state = initGame(loadSave(readData));
+  shownScore = state.score;
+  setUserMuted(state.save.muted);
+  if (import.meta.env.MODE === 'qa') window.__QA__ = { state: () => state, dispatch, sdkLog };
+  loadingStop();
+  paint();
+  startLoop();
 }
 
 void boot();
