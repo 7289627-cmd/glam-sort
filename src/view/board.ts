@@ -19,14 +19,15 @@ function cellAt(c: HTMLCanvasElement, e: PointerEvent): number {
   ];
   return col >= 0 && col < SIZE && row >= 0 && row < SIZE ? row * SIZE + col : -1;
 }
+const BSIZE = 784;
 function burst(grid: readonly (Tile | null)[]): void {
-  const s = 560 / SIZE;
+  const s = BSIZE / SIZE;
   grid.forEach((cell, i) => {
     if (cell !== null) return;
     const [cx, cy] = [((i % SIZE) + 0.5) * s, (Math.floor(i / SIZE) + 0.5) * s];
     for (let k = 0; k < 4; k += 1) {
       const a = (k / 4) * Math.PI * 2 + (i % 3);
-      sparks.push([cx, cy, Math.cos(a) * 140, Math.sin(a) * 140 - 40, 0.45, COLS[(i + k) % 5] ?? '#ffd166']);
+      sparks.push([cx, cy, Math.cos(a) * 190, Math.sin(a) * 190 - 50, 0.45, COLS[(i + k) % 5] ?? '#ffd166']);
     }
   });
 }
@@ -47,7 +48,7 @@ function onDown(e: PointerEvent, onAct: (a: LabAction) => void): void {
 }
 export function mountBoard(parent: HTMLElement, onAct: (a: LabAction) => void): void {
   [wrap, cv] = [document.createElement('div'), document.createElement('canvas')];
-  [wrap.className, cv.width, cv.height, cv.className] = ['lab-wrap', 560, 560, 'lab-canvas'];
+  [wrap.className, cv.width, cv.height, cv.className] = ['lab-wrap', BSIZE, BSIZE, 'lab-canvas'];
   parent.appendChild(wrap).appendChild(cv);
   [ctx, atlas] = [cv.getContext('2d'), new Image()];
   atlas.src = './ui/tiles.webp';
@@ -65,7 +66,7 @@ export function mountBoard(parent: HTMLElement, onAct: (a: LabAction) => void): 
 function kick(fs: readonly (readonly (Tile | null)[])[]): void {
   [frames, animIx, animT] = [fs, 0, 0];
   if (fs[0]) burst(fs[0]);
-  pop = [QUIPS[Math.min(3, fs.length >> 1)] ?? 'NICE!', 270, 0.85];
+  pop = [QUIPS[Math.min(3, fs.length >> 1)] ?? 'NICE!', 380, 0.85];
 }
 export function syncBoard(lab: LabState | null): void {
   const prev = cur;
@@ -89,7 +90,7 @@ function drawTile(c: CanvasRenderingContext2D, t: Tile, rect: readonly [number, 
   }
 }
 function drawCell(c: CanvasRenderingContext2D, lab: LabState, grid: readonly (Tile | null)[], i: number): void {
-  const [s, x, y, t] = [560 / SIZE, (i % SIZE) * (560 / SIZE), Math.floor(i / SIZE) * (560 / SIZE), grid[i]];
+  const [s, x, y, t] = [BSIZE / SIZE, (i % SIZE) * (BSIZE / SIZE), Math.floor(i / SIZE) * (BSIZE / SIZE), grid[i]];
   c.fillStyle = (Math.floor(i / SIZE) + (i % SIZE)) % 2 === 0 ? '#321b47' : '#261438';
   c.fillRect(x, y, s, s);
   if (t) drawTile(c, t, [x, y, s]);
@@ -117,14 +118,14 @@ function drawFx(c: CanvasRenderingContext2D, dt: number): void {
   [pop[1], pop[2]] = [pop[1] - 45 * dt, pop[2] - dt];
   if (pop[2] <= 0) return ((pop = null), undefined);
   [c.font, c.textAlign, c.fillStyle, c.strokeStyle, c.lineWidth] = [
-    '900 42px system-ui,sans-serif',
+    '900 58px system-ui,sans-serif',
     'center',
     '#ffd166',
     '#2a0f3d',
-    8,
+    10,
   ];
-  c.strokeText(pop[0], 280, pop[1]);
-  c.fillText(pop[0], 280, pop[1]);
+  c.strokeText(pop[0], 392, pop[1]);
+  c.fillText(pop[0], 392, pop[1]);
 }
 export function drawBoard(dt: number): void {
   if (!ctx || !cur) return;
@@ -136,7 +137,7 @@ export function drawBoard(dt: number): void {
     else [frames, animIx] = [[], 0];
   }
   const grid = frames[animIx] ?? cur.grid;
-  ctx.clearRect(0, 0, 560, 560);
+  ctx.clearRect(0, 0, BSIZE, BSIZE);
   for (let i = 0; i < SIZE * SIZE; i += 1) drawCell(ctx, cur, grid, i);
   drawFx(ctx, dt);
 }

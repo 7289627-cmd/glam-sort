@@ -30,3 +30,27 @@ test('phone layout (390x844): guided progression locks later cases and portrait 
   expect(after).not.toBeNull();
   if (before && after) expect(Math.abs(after.x - before.x)).toBeGreaterThan(80);
 });
+
+test('game-ui-ux size sweep: split-pane (900x560), ultrawide (1920x810), and small phone (375x667) fit cleanly', async ({
+  page,
+}) => {
+  for (const [name, w, h] of [
+    ['split-900x560', 900, 560],
+    ['ultrawide-1920x810', 1920, 810],
+    ['phone-375x667', 375, 667],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/?qa=1&freeze=1');
+    const cta = await page.locator('.title-foot .cta').boundingBox();
+    expect(cta, `${name} title CTA`).not.toBeNull();
+    if (cta) expect(cta.y + cta.height, `${name} title CTA fits viewport`).toBeLessThanOrEqual(h + 2);
+    await page.screenshot({ path: `qa-artifacts/sweep-${name}-title.png` });
+    await page.locator('.title-foot .cta').click();
+    await page.locator('[data-act="coldSkip"]').click();
+    await expect(page.locator('.clue-pill')).toHaveCount(6);
+    const canvasBox = await page.locator('.scene-canvas').boundingBox();
+    expect(canvasBox, `${name} canvas`).not.toBeNull();
+    if (canvasBox && w > h) expect(canvasBox.width / canvasBox.height).toBeCloseTo(16 / 9, 1);
+    await page.screenshot({ path: `qa-artifacts/sweep-${name}-hunt.png` });
+  }
+});

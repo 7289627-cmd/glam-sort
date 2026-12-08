@@ -50,10 +50,10 @@ const reduced = (): boolean => flags.freeze || cfg?.getState().save.settings.mot
 const is2d = (): boolean => renderer?.kind === '2d';
 function resize(): void {
   if (!cfg || !els) return;
-  const dpr = Math.min(1.5, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
+  const dpr = Math.min(3, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
   [cam.w, cam.h] = [
-    cfg.root.clientWidth > 0 ? cfg.root.clientWidth : 1280,
-    cfg.root.clientHeight > 0 ? cfg.root.clientHeight : 720,
+    els.c.clientWidth > 0 ? els.c.clientWidth : 1280,
+    els.c.clientHeight > 0 ? els.c.clientHeight : 720,
   ];
   [els.c.width, els.c.height] = [Math.round(cam.w * dpr), Math.round(cam.h * dpr)];
 }
@@ -114,13 +114,14 @@ export function initStage(opts: StageOpts): void {
   const q = new URLSearchParams(window.location.search);
   flags = { lock: false, freeze: q.get('freeze') === '1', qa: q.get('zones') === '1' };
   opts.root.innerHTML = '';
-  const c = opts.root.appendChild(document.createElement('canvas'));
+  const f = mk(opts.root, 'stage-frame');
+  const c = f.appendChild(document.createElement('canvas'));
   c.className = 'scene-canvas';
   els = {
     c,
-    pins: mk(opts.root, 'pins-layer'),
-    fx: mk(opts.root, 'fx-layer'),
-    bezel: mk(opts.root, 'lens-bezel hidden'),
+    pins: mk(f, 'pins-layer'),
+    fx: mk(f, 'fx-layer'),
+    bezel: mk(f, 'lens-bezel hidden'),
     hud: mk(opts.root, 'hud-layer'),
     ui: mk(opts.root, 'ui-layer'),
   };
@@ -196,7 +197,9 @@ export function onStageFound(caseId: CaseId, zoneId: string): void {
 export const rendererKind = (): 'gl' | '2d' => renderer?.kind ?? '2d';
 export const zoneScreen = (caseId: CaseId, zoneId: string): Vec2 | null => {
   const z = zonesFor(caseId).find((x) => x.id === zoneId);
-  return z ? zoneScreenPos(cam, z, reduced() || is2d()) : null;
+  if (!z || !els) return null;
+  const [p, r] = [zoneScreenPos(cam, z, reduced() || is2d()), els.c.getBoundingClientRect()];
+  return { x: p.x + r.left, y: p.y + r.top };
 };
 export const setStageTilt = (x: number, y: number): void => {
   flags = { ...flags, lock: true };

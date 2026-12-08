@@ -97,8 +97,14 @@ export function spawnPolaroid(layer: HTMLElement, pt: Vec2, caseId: CaseId, z: C
   [card.className, card.style.cssText] = ['polaroid', `left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px`];
   card.innerHTML = `<div class="pol-img" style="${polaroidStyle(caseId, z, 116)}"></div><div class="pol-lbl">${z.label}</div>`;
   layer.appendChild(card);
-  const end = document.querySelector(`[data-slot="${z.id}"]`)?.getBoundingClientRect();
-  const [dx, dy] = [end ? end.left + end.width / 2 - pt.x : 0, end ? end.top + end.height / 2 - pt.y : 180];
+  const [end, lr] = [
+    document.querySelector(`[data-slot="${z.id}"]`)?.getBoundingClientRect(),
+    layer.getBoundingClientRect(),
+  ];
+  const [dx, dy] = [
+    end ? end.left + end.width / 2 - lr.left - pt.x : 0,
+    end ? end.top + end.height / 2 - lr.top - pt.y : 180,
+  ];
   card.animate(
     [
       { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },

@@ -10,30 +10,34 @@ const SKILLS: readonly [T.SkillId, string, string][] = [
   ['hound', 'Biscuit', 'Sniff'],
   ['flash', 'Flash', 'Freeze'],
 ];
+const ic = (d: string): string => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const V = ic('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/>');
+const M = ic('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>');
+const P = ic('<path d="M8 5v14M16 5v14"/>');
+const LK = ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>');
+const LP = ic('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>');
 const BADGE: Readonly<Record<T.Need, string>> = {
   eye: '',
-  loupe: ' <i class="need">🔍</i>',
+  loupe: ` <i class="need">${LP}</i>`,
   uv: ' <i class="need uv">UV</i>',
 };
 const starsHtml = (n: T.Stars | 0): string => '★'.repeat(n) + '☆'.repeat(3 - n);
 export const fmtClock = (s: number): string =>
   `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
 const topBar = (t: string, r: string, m: boolean): string =>
-  `<header class="top-bar"><div class="top-title">${esc(t)}</div><div class="top-meta">${r}</div><div class="top-acts"><button class="icon-btn" data-act="mute" aria-label="Mute">${m ? '🔇' : '🔊'}</button><button class="icon-btn" data-act="pause" aria-label="Pause">❚❚</button></div></header>`;
+  `<header class="top-bar"><div class="top-title">${esc(t)}</div><div class="top-meta">${r}</div><div class="top-acts"><button class="icon-btn" data-act="mute" aria-label="Mute">${m ? M : V}</button><button class="icon-btn" data-act="pause" aria-label="Pause">${P}</button></div></header>`;
 const skillBar = (s: T.AppState, mode: 'hunt' | 'lab', active: T.SkillId | 'off' | null): string =>
   `<div class="skill-bar">${SKILLS.map(([id, name, tag]) => `<button class="skill-btn${active === id ? ' on' : ''}" data-act="skill" data-arg="${id}"><b>${name}</b><span>${mode === 'hunt' && (id === 'loupe' || id === 'uv') ? tag : String(s.save.charges[id])}</span></button>`).join('')}</div>`;
-
 function huntTip(h: T.HuntState, zones: readonly T.ClueZone[]): string {
   if (h.light === 'blacklight' && h.lens.kind !== 'uv')
-    return 'Tap UV Lamp and sweep over the dark scene to reveal glowing clues';
-  if (h.lens.kind !== 'off') return 'Move the lens over a clue, then tap inside the circle to collect';
+    return 'Tap UV Lamp and sweep over the scene to reveal glowing clues';
+  if (h.lens.kind !== 'off') return 'Move the lens over a clue, then tap inside the circle';
   const left = h.targets.filter((id) => !h.found.includes(id));
   const onlyLoupe = left.length > 0 && left.every((id) => zones.find((z) => z.id === id)?.need === 'loupe');
   return onlyLoupe
     ? 'Only tiny clues left — tap Loupe (2.5×) to inspect closely'
-    : 'Drag to pan · Pinch to zoom · Tap any clue listed below';
+    : 'Drag to pan · Pinch to zoom · Tap any clue below';
 }
-
 export function renderHuntHud(s: T.AppState, run: T.Run, h: T.HuntState, muted: boolean): string {
   const [spec, zones] = [caseById(run.caseId), zonesFor(run.caseId)];
   const tray = h.targets
@@ -47,14 +51,13 @@ export function renderHuntHud(s: T.AppState, run: T.Run, h: T.HuntState, muted: 
     .join('');
   return `${topBar(spec.title, `<span>${h.light === 'blacklight' ? 'BLACKLIGHT HUNT' : 'CRIME SCENE'} · ${h.found.length}/${h.targets.length}</span><span class="clock">${fmtClock(h.clock)} / ${fmtClock(spec.par)}</span>`, muted)}<footer class="bottom-dock"><div class="tip-bar">${huntTip(h, zones)}</div><div class="clue-tray">${tray}</div>${skillBar(s, 'hunt', h.lens.kind)}</footer>`;
 }
-
 export function renderLabHud(s: T.AppState, run: T.Run, lab: T.LabState, muted: boolean): string {
   const [spec, b] = [caseById(run.caseId), caseById(run.caseId).beats[run.beat]];
   const lbl = b?.kind === 'lab' && b.goal.kind === 'unlock' ? 'Break Locks' : 'Collect Evidence';
   const tip =
     lab.armed !== null
-      ? `Skill armed (${lab.armed.toUpperCase()}) — tap any board tile to unleash!`
-      : 'Swap adjacent tiles to match 3+ · Tap a skill below for power combos';
+      ? `Skill armed (${lab.armed.toUpperCase()}) — tap any board tile!`
+      : 'Swap adjacent tiles to match 3+ · Tap skills for combos';
   return `${topBar(spec.title, `<span>FORENSIC LAB · ${lbl} ${lab.got}/${b?.kind === 'lab' ? goalTarget(b.goal) : 0}</span><span class="clock">${lab.movesLeft} moves</span>`, muted)}<footer class="bottom-dock"><div class="tip-bar">${tip}</div>${skillBar(s, 'lab', lab.armed)}</footer>`;
 }
 export const renderTopOnly = (run: T.Run, label: string, muted: boolean): string =>
@@ -72,7 +75,7 @@ export function renderColdOpen(caseId: T.CaseId, panel: 0 | 1 | 2): string {
 
 function caseBadge(isSolved: boolean, isNext: boolean, anySolved: boolean): string {
   if (isNext) return `<i class="cc-badge next">${anySolved ? 'NEXT UP' : 'START HERE'}</i>`;
-  return isSolved ? `<i class="cc-badge done">SOLVED</i>` : `<i class="cc-badge lock">🔒 LOCKED</i>`;
+  return isSolved ? `<i class="cc-badge done">SOLVED</i>` : `<i class="cc-badge lock">${LK} LOCKED</i>`;
 }
 const isUnlocked = (i: number, s: T.AppState): boolean =>
   i === 0 || s.save.solved[CASES[i - 1]?.id ?? 'manor'] !== undefined;
@@ -105,7 +108,7 @@ export function renderTitle(s: T.AppState, day: string, ready: readonly T.CaseId
       ? `<button class="daily-pill" data-act="startDaily" data-arg="${plan.caseId}">DAILY REMIX · ${plan.remix.toUpperCase()} · Streak ${s.save.daily?.streak ?? 0}</button>`
       : `<div class="daily-pill dim">Solve Case 1 to unlock Daily Remix</div>`;
   const cards = CASES.map((c, i) => caseCard(c, i, s, nextId)).join('');
-  return `<section class="title-screen"><div class="title-bg" style="background-image:url('./cases/manor/plate.webp')"></div><div class="title-shade"></div><div class="title-inner"><div class="title-head"><div><span class="eyebrow">DETECTIVE PIP PEPPERCORN &amp; AGENT BISCUIT</span><h1>BUSTED!</h1><p class="sub">Glam Whodunnit Mysteries · Solve each case to unlock the next</p></div><button class="icon-btn" data-act="mute" aria-label="Mute">${muted ? '🔇' : '🔊'}</button></div><div class="guide-strip"><span><b>1</b> Hunt Clues</span><span><b>2</b> Candy Lab</span><span><b>3</b> UV Party Scan</span><span><b>4</b> Expose Culprit!</span></div><div class="case-grid">${cards}</div><div class="title-foot">${titleCta(solved, ready, nextId, plan.caseId)}${dailyBtn}</div></div></section>`;
+  return `<section class="title-screen"><div class="title-bg" style="background-image:url('./cases/manor/plate.webp')"></div><div class="title-shade"></div><div class="title-inner"><div class="title-head"><div><span class="eyebrow">DETECTIVE PIP PEPPERCORN &amp; AGENT BISCUIT</span><h1>BUSTED!</h1><p class="sub">Glam Whodunnit Mysteries · Solve each case to unlock the next</p></div><button class="icon-btn" data-act="mute" aria-label="Mute">${muted ? M : V}</button></div><div class="guide-strip"><span><b>1</b> Hunt Clues</span><span><b>2</b> Candy Lab</span><span><b>3</b> UV Party Scan</span><span><b>4</b> Expose Culprit!</span></div><div class="case-grid">${cards}</div><div class="title-foot">${titleCta(solved, ready, nextId, plan.caseId)}${dailyBtn}</div></div></section>`;
 }
 
 export function renderAccuse(run: T.Run, focus: T.SuspectIx | null): string {

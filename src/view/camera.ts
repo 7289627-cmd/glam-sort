@@ -91,15 +91,18 @@ function dragPan(c: Camera, e: PointerEvent, pt: Vec2, h: HuntState | null): voi
   if (down.moved && (h?.lens.kind ?? 'off') === 'off') panBy(c, pt.x - down.lx, pt.y - down.ly);
   [down.lx, down.ly] = [pt.x, pt.y];
 }
+const relPt = (c: HTMLCanvasElement, e: PointerEvent | WheelEvent): Vec2 => {
+  const r = c.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+};
 function onMove(ctx: InputCtx, e: PointerEvent): void {
-  const r = ctx.canvas.getBoundingClientRect();
-  const pt: Vec2 = { x: e.clientX - r.left, y: e.clientY - r.top };
+  const pt = relPt(ctx.canvas, e);
   if (pts.has(e.pointerId)) pts.set(e.pointerId, pt);
   if (pts.size === 2) {
     handlePinch(ctx.cam);
     return;
   }
-  [ctx.cam.tx, ctx.cam.ty] = [(pt.x / Math.max(1, r.width) - 0.5) * 2, (pt.y / Math.max(1, r.height) - 0.5) * 2];
+  [ctx.cam.tx, ctx.cam.ty] = [(pt.x / Math.max(1, ctx.cam.w) - 0.5) * 2, (pt.y / Math.max(1, ctx.cam.h) - 0.5) * 2];
   const h = activeHunt(ctx.getState());
   if (h && h.lens.kind !== 'off')
     ctx.dispatch({ type: 'hunt', a: { kind: 'lens', lens: { kind: h.lens.kind, at: toPlate(ctx.cam, pt.x, pt.y) } } });
@@ -115,21 +118,22 @@ function releaseTap(id: number): boolean {
 }
 function onUp(ctx: InputCtx, e: PointerEvent): void {
   if (!releaseTap(e.pointerId) || !activeHunt(ctx.getState())) return;
-  const r = ctx.canvas.getBoundingClientRect();
+  const pt = relPt(ctx.canvas, e);
   const slop = ((ctx.cam.w < 720 ? 30 : 22) / Math.max(1, ctx.cam.w)) * viewRect(ctx.cam).w;
-  const at = toPlate(ctx.cam, e.clientX - r.left, e.clientY - r.top);
-  ctx.dispatch({
-    type: 'hunt',
-    a: { kind: 'tap', tap: { at, shift: parallaxShift(ctx.cam, ctx.reduced()), slop, lensR: ctx.lensR() } },
-  });
+  const tap = {
+    at: toPlate(ctx.cam, pt.x, pt.y),
+    shift: parallaxShift(ctx.cam, ctx.reduced()),
+    slop,
+    lensR: ctx.lensR(),
+  };
+  ctx.dispatch({ type: 'hunt', a: { kind: 'tap', tap } });
 }
 export function wireInput(ctx: InputCtx): void {
   ctx.canvas.addEventListener('pointerdown', (e) => {
     ctx.onUnlock();
-    const r = ctx.canvas.getBoundingClientRect();
-    const [x, y] = [e.clientX - r.left, e.clientY - r.top];
-    pts.set(e.pointerId, { x, y });
-    if (pts.size === 1) down = { id: e.pointerId, x, y, lx: x, ly: y, moved: false };
+    const pt = relPt(ctx.canvas, e);
+    pts.set(e.pointerId, pt);
+    if (pts.size === 1) down = { id: e.pointerId, x: pt.x, y: pt.y, lx: pt.x, ly: pt.y, moved: false };
     ctx.canvas.setPointerCapture(e.pointerId);
   });
   ctx.canvas.addEventListener('pointermove', (e) => onMove(ctx, e));
@@ -140,8 +144,8 @@ export function wireInput(ctx: InputCtx): void {
     (e) => {
       if (!activeHunt(ctx.getState())) return;
       e.preventDefault();
-      const r = ctx.canvas.getBoundingClientRect();
-      zoomAt(ctx.cam, e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 0.87);
+      const pt = relPt(ctx.canvas, e);
+      zoomAt(ctx.cam, pt.x, pt.y, e.deltaY < 0 ? 1.15 : 0.87);
     },
     { passive: false },
   );

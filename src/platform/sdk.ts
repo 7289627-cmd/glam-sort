@@ -20,31 +20,24 @@ const checkAdblock = (raw: CgSdk): Promise<boolean> =>
   raw.ad?.hasAdblock ? raw.ad.hasAdblock().catch(() => false) : Promise.resolve(false);
 export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
   const raw = window.CrazyGames?.SDK;
-  if (!raw || raw.environment === 'disabled') {
-    log.push('standalone');
-    return;
-  }
+  if (!raw || raw.environment === 'disabled') return (log.push('standalone'), undefined);
   try {
-    const p = raw.init ? raw.init() : Promise.resolve();
-    await Promise.race([p, new Promise<void>((r) => window.setTimeout(r, 3000))]);
+    await Promise.race([
+      raw.init ? raw.init() : Promise.resolve(),
+      new Promise<void>((r) => window.setTimeout(r, 3000)),
+    ]);
     sdk = raw;
     log.push('init', 'loadingStart');
     raw.game?.loadingStart?.();
     wireSdk(raw, onMute, onAuth);
     adblock = await checkAdblock(raw);
   } catch {
-    sdk = null;
+    [sdk] = [null];
     log.push('standalone');
   }
 }
-export const loadingStop = (): void => {
-  sdk?.game?.loadingStop?.();
-  log.push('loadingStop');
-};
-export const happytime = (): void => {
-  sdk?.game?.happytime?.();
-  log.push('happytime');
-};
+export const loadingStop = (): void => (sdk?.game?.loadingStop?.(), log.push('loadingStop'), undefined);
+export const happytime = (): void => (sdk?.game?.happytime?.(), log.push('happytime'), undefined);
 export function setLive(next: boolean): void {
   if (next === live) return;
   live = next;
@@ -52,40 +45,30 @@ export function setLive(next: boolean): void {
   if (g) (next ? g.gameplayStart : g.gameplayStop)?.();
   log.push(next ? 'gameplayStart' : 'gameplayStop');
 }
-export function readData(k: string): string | null {
+export const readData = (k: string): string | null => {
   try {
     return sdk?.data?.getItem ? sdk.data.getItem(k) : window.localStorage.getItem(k);
   } catch {
     return null;
   }
-}
+};
 export function writeData(k: string, v: string): void {
   try {
-    if (sdk?.data?.setItem) sdk.data.setItem(k, v);
-    else window.localStorage.setItem(k, v);
+    (sdk?.data?.setItem ?? window.localStorage.setItem.bind(window.localStorage))(k, v);
   } catch {
-    // ignore storage limits
+    return;
   }
 }
 export function requestAd(req: AdRequest, onState: (playing: boolean) => void): Promise<AdOutcome> {
   if (!adsOn() || (req.type === 'rewarded' && adblock)) return Promise.resolve('disabled');
   const fn = sdk?.ad?.requestAd;
-  if (!fn) {
-    log.push(`ad:${req.type}:sim`);
-    return Promise.resolve('finished');
-  }
+  if (!fn) return (log.push(`ad:${req.type}:sim`), Promise.resolve('finished'));
   log.push(`ad:${req.type}`);
-  return new Promise<AdOutcome>((res) =>
-    fn(req.type, {
-      adStarted: () => onState(true),
-      adFinished: () => {
-        onState(false);
-        res('finished');
-      },
-      adError: () => {
-        onState(false);
-        res('error');
-      },
-    }),
-  );
+  return new Promise<AdOutcome>((res) => {
+    const end = (o: AdOutcome): void => {
+      onState(false);
+      res(o);
+    };
+    fn(req.type, { adStarted: () => onState(true), adFinished: () => end('finished'), adError: () => end('error') });
+  });
 }
