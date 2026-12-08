@@ -13,7 +13,7 @@ import {
   writeData,
 } from './platform/sdk';
 import { emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
-import { playFxSound, setPortalMuted, setUserMuted, unlockAudio } from './view/sound';
+import { playFxSound, playUiClick, setPortalMuted, setUserMuted, unlockAudio } from './view/sound';
 import { patchLiveHud, renderApp } from './view/ui';
 
 let state: GameState = initGame(loadSave(readData));
@@ -111,7 +111,9 @@ function onUiClick(e: Event): void {
   const el = e.target instanceof Element ? e.target.closest('[data-act]') : null;
   if (!(el instanceof HTMLElement)) return;
   unlockAudio();
-  UI_ACT[el.dataset['act'] ?? '']?.(el);
+  const act = el.dataset['act'] ?? '';
+  if (act !== 'pick' && act !== 'booster') playUiClick();
+  UI_ACT[act]?.(el);
 }
 
 async function boot(): Promise<void> {
