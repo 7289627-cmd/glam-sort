@@ -5,9 +5,9 @@ import { zipSync } from 'fflate';
 const ROOT = process.cwd();
 const REL_DIR = path.join(ROOT, 'releases');
 const BUNDLES = [
-  ['dist-crazygames-basic', 'busted-crazygames-basic.zip'],
-  ['dist-crazygames', 'busted-crazygames-full.zip'],
-  ['dist-itch', 'busted-itch.zip'],
+  ['dist-crazygames-basic', 'glam-sort-crazygames-basic.zip'],
+  ['dist-crazygames', 'glam-sort-crazygames-full.zip'],
+  ['dist-itch', 'glam-sort-itch.zip'],
 ];
 
 function collectZipMap(dir, base, acc) {

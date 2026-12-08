@@ -1,153 +1,143 @@
-import { FOCUS } from '../core/hunt';
-import type { Action, AppState, CaseId, ClueZone, HuntState, SkillId, SuspectIx, Vec2 } from '../core/types';
-import { type Camera, parallaxShift, toScreen, viewRect } from './camera';
+import { ITEMS, type FxEvent, type ItemKind } from '../core/types';
 
-export type UiHooks = Readonly<{
-  day: string;
-  getState: () => AppState;
-  dispatch: (a: Action) => void;
-  onUnlock: () => void;
-  onMuteToggle: () => void;
-  onRewardClick: (r: 'charges' | 'moves') => void;
-}>;
-export type PinCtx = Readonly<{
-  cam: Camera;
-  zones: readonly ClueZone[];
-  h: HuntState;
-  reduced: boolean;
-  qaZones: boolean;
-}>;
-const [PW, PH] = [2560, 1440];
-const SUS: Readonly<Record<string, SuspectIx>> = { '0': 0, '1': 1, '2': 2, '3': 3 };
-const asCase = (v: string): CaseId => (v === 'express' || v === 'masquerade' || v === 'lighthouse' ? v : 'manor');
-export const esc = (s: string): string =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-export function byId<T extends HTMLElement>(id: string, kind: new () => T): T {
-  const el = document.getElementById(id);
-  if (el instanceof kind) return el;
-  throw new Error(`Missing #${id}`);
-}
-function dispatchSkill(skill: SkillId, h: UiHooks): void {
-  const s = h.getState();
-  if (s.screen.kind !== 'run') return;
-  const { play } = s.screen.run;
-  if (play.kind === 'lab') {
-    h.dispatch({ type: 'lab', a: { kind: 'arm', skill } });
-    return;
-  }
-  if (play.kind !== 'hunt') return;
-  if (skill === 'hound' || skill === 'flash') h.dispatch({ type: 'hunt', a: { kind: 'skill', skill } });
-  else {
-    const lens =
-      play.hunt.lens.kind === skill ? ({ kind: 'off' } as const) : ({ kind: skill, at: { x: 0.5, y: 0.5 } } as const);
-    h.dispatch({ type: 'hunt', a: { kind: 'lens', lens } });
+type Flyer = { img: HTMLImageElement; x0: number; y0: number; x1: number; y1: number; t: number; dur: number };
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; col: string };
+type Banner = { text: string; x: number; y: number; life: number; col: string };
+
+const COLORS = ['#ff3b7f', '#ffb703', '#00c9b1', '#9b5de5', '#ff6d00', '#38bdf8'];
+const CALLOUTS = ['SWEET!', 'GLAM ×2!', 'SO GOOD ×3!', 'ICONIC ×4!', 'FEVER ×5!'];
+
+let cv: HTMLCanvasElement | null = null;
+let ctx: CanvasRenderingContext2D | null = null;
+let [vw, vh] = [1280, 720];
+const imgs = new Map<ItemKind, HTMLImageElement>();
+let flyers: Flyer[] = [];
+let sparks: Spark[] = [];
+let banners: Banner[] = [];
+
+export function preloadItems(): void {
+  for (const k of ITEMS) {
+    const img = new Image();
+    img.src = `./items/${k}.webp`;
+    imgs.set(k, img);
   }
 }
-const UI_ACT: Readonly<Record<string, (arg: string, h: UiHooks) => void>> = {
-  startCase: (a, h) => h.dispatch({ type: 'nav', a: { kind: 'start', caseId: asCase(a), day: null } }),
-  startDaily: (a, h) => h.dispatch({ type: 'nav', a: { kind: 'start', caseId: asCase(a), day: h.day } }),
-  coldNext: (_a, h) => h.dispatch({ type: 'nav', a: { kind: 'next', all: false } }),
-  coldSkip: (_a, h) => h.dispatch({ type: 'nav', a: { kind: 'next', all: true } }),
-  nextCase: (_a, h) => h.dispatch({ type: 'nav', a: { kind: 'next', all: false } }),
-  toTitle: (_a, h) => h.dispatch({ type: 'nav', a: { kind: 'title' } }),
-  pause: (_a, h) => h.dispatch({ type: 'nav', a: { kind: 'pause', on: true } }),
-  resume: (_a, h) => h.dispatch({ type: 'nav', a: { kind: 'pause', on: false } }),
-  mute: (_a, h) => h.onMuteToggle(),
-  retryLab: (_a, h) => h.dispatch({ type: 'lab', a: { kind: 'retry' } }),
-  focusAccuse: (a, h) => h.dispatch({ type: 'accuse', who: SUS[a] ?? 0, confirm: false }),
-  confirmAccuse: (a, h) => h.dispatch({ type: 'accuse', who: SUS[a] ?? 0, confirm: true }),
-  reward: (a, h) => h.onRewardClick(a === 'moves' ? 'moves' : 'charges'),
-  skill: (a, h) => (a === 'loupe' || a === 'uv' || a === 'hound' || a === 'flash' ? dispatchSkill(a, h) : undefined),
-};
-export function wireUi(root: HTMLElement, hooks: UiHooks): void {
-  root.addEventListener('click', (e) => {
-    const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
-    if (!(btn instanceof HTMLElement)) return;
-    const act = btn.dataset['act'];
-    if (act === undefined || act === '') return;
-    hooks.onUnlock();
-    UI_ACT[act]?.(btn.dataset['arg'] ?? '', hooks);
-  });
+
+export function mountFxCanvas(root: HTMLElement): void {
+  cv = document.createElement('canvas');
+  cv.className = 'fx-canvas';
+  root.appendChild(cv);
+  ctx = cv.getContext('2d');
+  const fit = (): void => {
+    if (!cv) return;
+    const dpr = Math.min(3, window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
+    [vw, vh] = [window.innerWidth > 0 ? window.innerWidth : 1280, window.innerHeight > 0 ? window.innerHeight : 720];
+    [cv.width, cv.height] = [Math.round(vw * dpr), Math.round(vh * dpr)];
+    ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  fit();
+  window.addEventListener('resize', fit);
 }
-const QUIPS = ['TEA SPILLED!', 'SO SUS!', 'CAUGHT IN 4K!', 'ICONIC!', 'DRAMA!', 'BUSTED!'];
-let quipIx = 0;
-const popEl = (layer: HTMLElement, spec: readonly [string, string], pos: string, ms: number): void => {
-  const el = document.createElement('div');
-  [el.className, el.textContent, el.style.cssText] = [spec[0], spec[1], pos];
-  layer.appendChild(el);
-  window.setTimeout(() => el.remove(), ms);
-};
-export function spawnRing(layer: HTMLElement, pt: Vec2, kind: 'find' | 'miss'): void {
-  const pos = `left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px`;
-  popEl(layer, [kind === 'find' ? 'fx-ring' : 'fx-miss', ''], pos, 580);
-  if (kind === 'find') popEl(layer, ['quip-pop', QUIPS[quipIx++ % QUIPS.length] ?? 'SO SUS!'], pos, 900);
+
+function centerOf(sel: string): readonly [number, number] | null {
+  const r = document.querySelector(sel)?.getBoundingClientRect();
+  return r && r.width > 0 ? [r.left + r.width / 2, r.top + r.height / 2] : null;
 }
-export function polaroidStyle(caseId: CaseId, z: ClueZone, boxPx: number): string {
-  const [cx, cy, rx, ry] = z.hit;
-  const side = Math.max(rx * PW, ry * PH) * 3.2;
-  const k = boxPx / Math.max(80, side);
-  const [x0, y0] = [
-    Math.max(0, Math.min(PW - side, cx * PW - side / 2)),
-    Math.max(0, Math.min(PH - side, cy * PH - side / 2)),
-  ];
-  return `background-image:url('./cases/${caseId}/${z.need === 'uv' ? 'uv' : 'plate'}.webp');background-size:${(PW * k).toFixed(1)}px ${(PH * k).toFixed(1)}px;background-position:${(-x0 * k).toFixed(1)}px ${(-y0 * k).toFixed(1)}px`;
+
+function burstAt(x: number, y: number, count: number, spread = 240): void {
+  for (let i = 0; i < count; i += 1) {
+    const a = (Math.PI * 2 * i) / count + (i % 3) * 0.2;
+    const spd = spread * (0.55 + ((i * 37) % 100) / 140);
+    sparks.push({
+      x,
+      y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd - 90,
+      life: 0.62,
+      max: 0.62,
+      r: 5 + (i % 4) * 2,
+      col: COLORS[i % COLORS.length] ?? '#ff3b7f',
+    });
+  }
 }
-export function spawnPolaroid(layer: HTMLElement, pt: Vec2, caseId: CaseId, z: ClueZone): void {
-  const card = document.createElement('div');
-  [card.className, card.style.cssText] = ['polaroid', `left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px`];
-  card.innerHTML = `<div class="pol-img" style="${polaroidStyle(caseId, z, 116)}"></div><div class="pol-lbl">${z.label}</div>`;
-  layer.appendChild(card);
-  const [end, lr] = [
-    document.querySelector(`[data-slot="${z.id}"]`)?.getBoundingClientRect(),
-    layer.getBoundingClientRect(),
-  ];
-  const [dx, dy] = [
-    end ? end.left + end.width / 2 - lr.left - pt.x : 0,
-    end ? end.top + end.height / 2 - lr.top - pt.y : 180,
-  ];
-  card.animate(
-    [
-      { transform: 'translate(-50%,-50%) scale(.3) rotate(-8deg)', opacity: 0 },
-      { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1, offset: 0.3 },
-      {
-        transform: `translate(calc(-50% + ${dx.toFixed(0)}px),calc(-50% + ${dy.toFixed(0)}px)) scale(.28)`,
-        opacity: 0.2,
-      },
-    ],
-    { duration: 600, easing: 'cubic-bezier(.22,.9,.28,1)' },
-  );
-  window.setTimeout(() => card.remove(), 620);
+
+function popText(ev: Extract<FxEvent, { kind: 'pop' }>): string {
+  if (ev.vip) return `VIP +${ev.coins}!`;
+  return CALLOUTS[Math.min(4, Math.max(0, ev.combo - 1))] ?? 'SWEET!';
 }
-export const zoneScreenPos = (cam: Camera, z: ClueZone, reduced: boolean): Vec2 => {
-  const s = parallaxShift(cam, reduced);
-  return toScreen(cam, { x: z.hit[0] + s.x * (z.z - FOCUS), y: z.hit[1] + s.y * (z.z - FOCUS) });
-};
-export function syncBezel(el: HTMLElement, cam: Camera, h: HuntState, lensR: number): void {
-  if (h.lens.kind === 'off') return ((el.className = 'lens-bezel hidden'), undefined);
-  const [p, d] = [toScreen(cam, h.lens.at), ((lensR / viewRect(cam).w) * cam.w * 2).toFixed(1)];
-  [el.className, el.style.cssText] = [
-    `lens-bezel ${h.lens.kind}`,
-    `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${d}px;height:${d}px`,
-  ];
+
+function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
+  const slot = ev.slots[1] ?? ev.slots[0] ?? 1;
+  const mid = centerOf(`[data-tray="${slot}"]`) ?? [vw / 2, vh * 0.8];
+  burstAt(mid[0], mid[1], ev.vip ? 28 : 18, ev.vip ? 300 : 230);
+  banners.push({ text: popText(ev), x: mid[0], y: mid[1] - 26, life: 0.9, col: ev.vip ? '#ffb703' : '#ff3b7f' });
 }
-const isGuide = (z: ClueZone, h: HuntState): boolean =>
-  h.light === 'day' && h.found.length === 0 && z.id === 'cocoa-cup';
-function boostPin(z: ClueZone, pos: string, h: HuntState): string {
-  if (isGuide(z, h)) return `<div class="guide-beacon" style="${pos}"><span>TAP ME!</span></div>`;
-  if (h.boost.kind === 'hound' && h.boost.target === z.id) return `<div class="paw-ring" style="${pos}"></div>`;
-  if (h.boost.kind !== 'flash' || h.found.includes(z.id)) return '';
-  return h.targets.includes(z.id) ? `<div class="glint-ring" style="${pos}"></div>` : '';
+
+function emitFly(ev: Extract<FxEvent, { kind: 'fly' }>): void {
+  const a = centerOf(`[data-cubby="${ev.fromCubby}"][data-slot="${ev.fromSlot}"]`);
+  const b = centerOf(`[data-tray="${ev.toSlot}"]`);
+  const img = imgs.get(ev.item);
+  if (a && b && img) flyers.push({ img, x0: a[0], y0: a[1], x1: b[0], y1: b[1], t: 0, dur: 0.22 });
 }
-export function syncPins(layer: HTMLElement, ctx: PinCtx): void {
-  layer.innerHTML = ctx.zones
-    .map((z) => {
-      const p = zoneScreenPos(ctx.cam, z, ctx.reduced);
-      const pos = `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px`;
-      const ex =
-        z.kind === 'exhibit' && ctx.h.found.includes(z.id)
-          ? `<div class="ex-tag" style="${pos}"><b>EXHIBIT ${z.exhibit}</b> · ${z.label}</div>`
-          : '';
-      return `${ex}${boostPin(z, pos, ctx.h)}${ctx.qaZones && ctx.h.targets.includes(z.id) ? `<div class="qa-dot" style="${pos}">${z.id}</div>` : ''}`;
-    })
-    .join('');
+
+function emitUnlock(cubbyId: number): void {
+  const pt = centerOf(`[data-cubby-box="${cubbyId}"]`);
+  if (!pt) return;
+  burstAt(pt[0], pt[1], 20, 220);
+  banners.push({ text: 'UNLOCKED!', x: pt[0], y: pt[1], life: 0.9, col: '#00c9b1' });
+}
+
+function emitOne(ev: FxEvent): void {
+  if (ev.kind === 'fly') emitFly(ev);
+  else if (ev.kind === 'pop') emitPop(ev);
+  else if (ev.kind === 'unlock') emitUnlock(ev.cubbyId);
+  else if (ev.kind === 'win') {
+    flyers = [];
+    banners = [];
+    burstAt(vw * 0.22, vh * 0.34, 26, 320);
+    burstAt(vw * 0.78, vh * 0.34, 26, 320);
+  }
+}
+
+export function emitFx(events: readonly FxEvent[]): void {
+  for (const ev of events) emitOne(ev);
+}
+
+export function tickFx(dt: number): void {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, vw, vh);
+  flyers = flyers.filter((f) => (f.t += dt) < f.dur);
+  for (const f of flyers) {
+    const u = Math.min(1, f.t / f.dur);
+    const e = 1 - (1 - u) * (1 - u);
+    const x = f.x0 + (f.x1 - f.x0) * e;
+    const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 68;
+    const sz = 66 * (1 + Math.sin(u * Math.PI) * 0.24);
+    if (f.img.naturalWidth > 0) ctx.drawImage(f.img, x - sz / 2, y - sz / 2, sz, sz);
+  }
+  sparks = sparks.filter((p) => (p.life -= dt) > 0);
+  for (const p of sparks) {
+    [p.x, p.y, p.vy] = [p.x + p.vx * dt, p.y + p.vy * dt, p.vy + 460 * dt];
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    ctx.fillStyle = p.col;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * (p.life / p.max), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  banners = banners.filter((b) => (b.life -= dt) > 0);
+  for (const b of banners) {
+    b.y -= 52 * dt;
+    ctx.globalAlpha = Math.min(1, b.life * 2);
+    [ctx.font, ctx.textAlign, ctx.lineWidth, ctx.strokeStyle, ctx.fillStyle] = [
+      '900 28px system-ui,sans-serif',
+      'center',
+      6,
+      '#fff',
+      b.col,
+    ];
+    ctx.strokeText(b.text, b.x, b.y);
+    ctx.fillText(b.text, b.x, b.y);
+  }
+  ctx.globalAlpha = 1;
 }

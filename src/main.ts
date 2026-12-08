@@ -1,105 +1,153 @@
-import { init, isLive, update } from './core/model';
-import type { Action, AppState, Effect, Reward } from './core/types';
-import * as A from './platform/audio';
+import { initGame, isActivePlay, step } from './core/engine';
+import type { Action, BoosterId, GameState } from './core/types';
 import { loadSave, storeSave } from './platform/save';
-import * as Sdk from './platform/sdk';
-import { byId } from './view/fx';
-import * as St from './view/stage';
+import {
+  canRewarded,
+  happytime,
+  initSdk,
+  loadingStop,
+  readData,
+  requestAd,
+  sdkLog,
+  setLive,
+  writeData,
+} from './platform/sdk';
+import { emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
+import { playFxSound, setPortalMuted, setUserMuted, unlockAudio } from './view/sound';
+import { patchClock, renderApp } from './view/ui';
 
-let state: AppState = init(loadSave(Sdk.readData));
-let [saveTimer, prefetched] = [0, false];
+let state: GameState = initGame(loadSave(readData));
+let uiRoot: HTMLDivElement | null = null;
+let lastRender = '';
 
-function moodOf(s: AppState): A.MusicMood {
-  if (s.screen.kind !== 'run') return 'none';
-  const k = s.screen.run.play.kind;
-  return k === 'lab' || k === 'accuse' || k === 'examine' ? 'tense' : 'calm';
+function renderKey(s: GameState): string {
+  return JSON.stringify([
+    s.spec.level,
+    s.cubbies,
+    s.tray,
+    s.vip,
+    s.freezeLeft > 0,
+    s.combo,
+    s.cleared,
+    s.modal,
+    s.save,
+    canRewarded(),
+  ]);
 }
-function flushSave(): void {
-  window.clearTimeout(saveTimer);
-  saveTimer = 0;
-  storeSave(Sdk.writeData, state.save);
+
+function paint(): void {
+  if (!uiRoot) return;
+  const k = renderKey(state);
+  if (k !== lastRender) {
+    lastRender = k;
+    uiRoot.innerHTML = renderApp(state, canRewarded());
+  } else {
+    patchClock(uiRoot, state);
+  }
 }
-function runAd(ad: Extract<Effect, { kind: 'ad' }>['ad'], onDone?: () => void): void {
-  void Sdk.requestAd(ad, (playing) => {
-    A.setMute('ad', playing);
-    dispatch({ type: 'nav', a: { kind: 'ad', playing } });
-  }).then((res) => (res === 'finished' && onDone ? onDone() : undefined));
-}
-function runFx(prev: AppState, e: Effect): void {
-  if (e.kind === 'sfx') A.playSfx(e.sfx);
-  else if (e.kind === 'happy') Sdk.happytime();
-  else if (e.kind === 'found' && prev.screen.kind === 'run') St.onStageFound(prev.screen.run.caseId, e.zone);
-  else if (e.kind === 'ad') runAd(e.ad);
-}
+
 function dispatch(a: Action): void {
-  const [prev, step] = [state, update(state, a)];
-  state = step.state;
-  for (const e of step.fx) runFx(prev, e);
-  const live = isLive(state);
-  Sdk.setLive(live);
-  if (live && !prefetched) {
-    prefetched = true;
-    window.setTimeout(St.prefetchCases, 1500);
+  const prevSave = state.save;
+  const res = step(state, a);
+  state = res.state;
+  if (state.save !== prevSave) {
+    setUserMuted(state.save.muted);
+    storeSave(writeData, state.save);
   }
-  A.setMusic(moodOf(state), state.screen.kind === 'run' ? state.screen.run.caseId : null);
-  if (state.save !== prev.save) {
-    window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(flushSave, 500);
+  setLive(isActivePlay(state));
+  if (res.fx.length > 0) {
+    emitFx(res.fx);
+    for (const ev of res.fx) {
+      playFxSound(ev);
+      if (ev.kind === 'win') happytime();
+    }
   }
+  if (res.ad === 'midgame') {
+    void requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }));
+  }
+  paint();
 }
-const onRewardClick = (reward: Reward): void =>
-  runAd({ type: 'rewarded', reward }, () => dispatch({ type: 'nav', a: { kind: 'reward', reward } }));
 
-function wireLifecycle(): void {
-  if (import.meta.env.VITE_QA === '1') {
-    window.__QA__ = {
-      state: () => state,
-      dispatch,
-      zoneAt: (id) => (state.screen.kind === 'run' ? St.zoneScreen(state.screen.run.caseId, id) : null),
-      setTilt: St.setStageTilt,
-      renderer: St.rendererKind,
-      sdkLog: Sdk.sdkLog,
-      audioMuted: A.isMuted,
-    };
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return;
-    flushSave();
-    if (state.screen.kind === 'run') dispatch({ type: 'nav', a: { kind: 'pause', on: true } });
-  });
-  window.addEventListener('pagehide', flushSave);
+async function runRewarded(onDone: () => void): Promise<void> {
+  const out = await requestAd('rewarded', (playing) => dispatch({ type: 'ad', playing }));
+  if (out === 'finished') onDone();
 }
+
+const asBooster = (v: string): BoosterId | null =>
+  v === 'undo' || v === 'magnet' || v === 'shuffle' || v === 'freeze' ? v : null;
+
+function asSlot(v: string): 0 | 1 | 2 {
+  if (v === '1') return 1;
+  return v === '2' ? 2 : 0;
+}
+
+function triggerBooster(arg: string): void {
+  const id = asBooster(arg);
+  if (id === null) return;
+  if (state.save.charges[id] > 0) dispatch({ type: 'booster', id });
+  else if (canRewarded()) void runRewarded(() => dispatch({ type: 'booster', id, free: true }));
+}
+
+const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
+  start: () => dispatch({ type: 'start' }),
+  pick: (el) =>
+    dispatch({ type: 'pick', cubbyId: Number(el.dataset['cubby'] ?? 0), slot: asSlot(el.dataset['slot'] ?? '0') }),
+  booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
+  reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
+  reviveFree: () => dispatch({ type: 'revive' }),
+  doubleAd: () => void runRewarded(() => dispatch({ type: 'doubleCoins' })),
+  nextLevel: () => dispatch({ type: 'nextLevel' }),
+  restart: () => dispatch({ type: 'restart' }),
+  pause: () => dispatch({ type: 'pause', on: true }),
+  resume: () => dispatch({ type: 'pause', on: false }),
+  mute: () => dispatch({ type: 'mute' }),
+};
+
+function onUiClick(e: Event): void {
+  const el = e.target instanceof Element ? e.target.closest('[data-act]') : null;
+  if (!(el instanceof HTMLElement)) return;
+  unlockAudio();
+  UI_ACT[el.dataset['act'] ?? '']?.(el);
+}
+
 async function boot(): Promise<void> {
-  await Sdk.initSdk(
-    (m) => A.setMute('portal', m),
+  const app = document.getElementById('app');
+  if (!app) return;
+  app.innerHTML = '';
+  uiRoot = document.createElement('div');
+  uiRoot.className = 'ui-root';
+  app.appendChild(uiRoot);
+  mountFxCanvas(app);
+  preloadItems();
+  uiRoot.addEventListener('click', onUiClick);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.modal.kind === 'none') dispatch({ type: 'pause', on: true });
+  });
+  await initSdk(
+    (m) => setPortalMuted(m),
     () => {
-      state = init(loadSave(Sdk.readData));
-      dispatch({ type: 'nav', a: { kind: 'title' } });
+      state = initGame(loadSave(readData));
+      paint();
     },
   );
-  state = init(loadSave(Sdk.readData));
-  A.setVolumes(state.save.settings.music, state.save.settings.sfx);
-  St.initStage({
-    root: byId('app', HTMLDivElement),
-    day: new Date().toISOString().slice(0, 10),
-    getState: () => state,
-    dispatch,
-    onUnlock: A.unlockAudio,
-    onMuteToggle: () => A.setMute('user', !A.isMuted()),
-    onRewardClick,
-    isMuted: A.isMuted,
-    canRewarded: Sdk.canRewarded,
-  });
-  Sdk.loadingStop();
-  wireLifecycle();
+  state = initGame(loadSave(readData));
+  setUserMuted(state.save.muted);
+  if (import.meta.env.MODE === 'qa') {
+    window.__QA__ = { state: () => state, dispatch, sdkLog };
+  }
+  loadingStop();
+  paint();
   let last = performance.now();
   const loop = (now: number): void => {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
-    dispatch({ type: 'tick', dt });
-    St.tickStage(dt, state);
-    window.requestAnimationFrame(loop);
+    if (dt > 0) {
+      dispatch({ type: 'tick', dt });
+      tickFx(dt);
+    }
+    requestAnimationFrame(loop);
   };
-  window.requestAnimationFrame(loop);
+  requestAnimationFrame(loop);
 }
+
 void boot();

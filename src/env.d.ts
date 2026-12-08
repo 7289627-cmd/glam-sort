@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { Action, AppState, Vec2 } from './core/types';
+import type { Action, GameState } from './core/types';
 
 export type CgAdCallbacks = Readonly<{
   adStarted?: () => void;
@@ -26,13 +26,9 @@ export type CgSdk = Readonly<{
   user?: Readonly<{ addAuthListener?: (cb: () => void) => void }>;
 }>;
 export type QaApi = Readonly<{
-  state: () => AppState;
+  state: () => GameState;
   dispatch: (a: Action) => void;
-  zoneAt: (id: string) => Vec2 | null;
-  setTilt: (x: number, y: number) => void;
-  renderer: () => 'gl' | '2d';
   sdkLog: () => readonly string[];
-  audioMuted: () => boolean;
 }>;
 declare global {
   interface ImportMetaEnv {
