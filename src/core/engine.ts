@@ -1,18 +1,6 @@
-import { findTriple, insertGrouped, returnItemToCubbies, runBooster, setSlot } from './boosters';
+import { findTriple, insertGrouped, returnItemToCells, runBooster } from './boosters';
 import { allItems, buildBoard, levelSpec } from './levels';
-import type {
-  Action,
-  BoosterId,
-  Cubby,
-  FxEvent,
-  GameState,
-  ItemKind,
-  Row3,
-  SaveState,
-  SlotItem,
-  Stars,
-  StepResult,
-} from './types';
+import type { Action, BoosterId, Cell, FxEvent, GameState, ItemKind, SaveState, Stars, StepResult } from './types';
 
 export const TRAY_MAX = 7;
 export const COMBO_WINDOW = 7.0;
@@ -21,15 +9,15 @@ const AD_COOLDOWN = 150;
 
 const stay = (state: GameState, fx: readonly FxEvent[] = []): StepResult => ({ state, fx });
 
-function loadBoard(save: SaveState, level: number, wave: 1 | 2 | 3, showTitle: boolean): GameState {
+function loadBoard(save: SaveState, level: number, wave: 1 | 2 | 3, showMap: boolean): GameState {
   const spec = levelSpec(level, wave);
   const seed = ((level * 3 + wave) * 2654435761) >>> 0;
-  const [cubbies, s1, nextUid] = buildBoard(spec, seed, wave);
+  const [cells, s1, nextUid] = buildBoard(spec, seed, wave);
   return {
     save,
     spec,
     wave,
-    cubbies,
+    cells,
     tray: [],
     score: 0,
     combo: 0,
@@ -39,7 +27,7 @@ function loadBoard(save: SaveState, level: number, wave: 1 | 2 | 3, showTitle: b
     cleared: 0,
     totalTriples: spec.triples,
     revived: false,
-    modal: showTitle ? { kind: 'title' } : { kind: 'none' },
+    modal: showMap ? { kind: 'map' } : { kind: 'none' },
     adPlaying: false,
     adCooldown: 0,
     seed: s1,
@@ -49,16 +37,6 @@ function loadBoard(save: SaveState, level: number, wave: 1 | 2 | 3, showTitle: b
 
 export const initGame = (save: SaveState): GameState => loadBoard(save, save.level, 1, true);
 export const isActivePlay = (s: GameState): boolean => s.modal.kind === 'none' && !s.adPlaying;
-
-function isCubbyEmpty(c: Cubby): boolean {
-  return c.layers.every((r) => r.every((x) => x === null));
-}
-
-function advanceCubby(c: Cubby): readonly [Cubby, boolean] {
-  const front = c.layers[0];
-  if (!front || front.some((x) => x !== null) || c.layers.length <= 1) return [c, false];
-  return [{ ...c, layers: c.layers.slice(1) }, true];
-}
 
 function calcStars(revived: boolean, combo: number): Stars {
   if (revived) return 2;
@@ -93,18 +71,28 @@ function nextWave(s: GameState, fx: FxEvent[]): StepResult {
   );
 }
 
+function maxStars(a: Stars, b: Stars | undefined): Stars {
+  if (b === undefined || a >= b) return a;
+  return b;
+}
+
 function finishStage(s: GameState, prevBest: number, fx: FxEvent[]): StepResult {
   const stars = calcStars(s.revived, s.combo);
-  const bonus = 60 + s.spec.level * 20 + stars * 15;
+  const chestBonus = s.spec.chest === true && s.save.stars[String(s.spec.level)] === undefined;
+  const bonus = 60 + s.spec.level * 20 + stars * 15 + (chestBonus ? 120 : 0);
+  const bestStars = maxStars(stars, s.save.stars[String(s.spec.level)]);
+  const charges = chestBonus ? { ...s.save.charges, magnet: s.save.charges.magnet + 1 } : s.save.charges;
   const save: SaveState = {
     ...s.save,
     level: Math.max(s.save.level, s.spec.level + 1),
     bestScore: Math.max(s.save.bestScore, s.score),
     coins: s.save.coins + bonus,
+    charges,
+    stars: { ...s.save.stars, [String(s.spec.level)]: bestStars },
   };
   fx.push({ kind: 'win' });
   return stay(
-    { ...s, save, modal: { kind: 'win', stars, coins: bonus, doubled: false, isBest: s.score > prevBest } },
+    { ...s, save, modal: { kind: 'win', stars, coins: bonus, doubled: false, isBest: s.score > prevBest, chestBonus } },
     fx,
   );
 }
@@ -130,7 +118,7 @@ function resolveAfterMatch(s: GameState, kind: ItemKind, slots: readonly number[
     idleSec: 0,
   };
   fx.push({ kind: 'pop', item: kind, slots, combo, pts, coins });
-  if (allItems(s.cubbies).length === 0 && tray.length === 0) {
+  if (allItems(s.cells).length === 0 && tray.length === 0) {
     return s.wave < 3 ? nextWave(next, fx) : finishStage(next, s.save.bestScore, fx);
   }
   return stay(next, fx);
@@ -147,35 +135,25 @@ function finalizePick(next: GameState, fx: FxEvent[]): StepResult {
   return stay(next, fx);
 }
 
-function pickTarget(s: GameState, cubbyId: number, slot: 0 | 1 | 2): readonly [Cubby, Row3, SlotItem] | null {
-  if (!isActivePlay(s) || s.tray.length >= TRAY_MAX) return null;
-  const cubby = s.cubbies[cubbyId];
-  const front = cubby?.layers[0];
-  const item = front?.[slot];
-  return cubby && front && item ? [cubby, front, item] : null;
-}
-
-function handlePick(s: GameState, cubbyId: number, slot: 0 | 1 | 2): StepResult {
-  const hit = pickTarget(s, cubbyId, slot);
-  if (!hit) return stay(s);
-  const [cubby, front, item] = hit;
-  const [updated, revealed] = advanceCubby({
-    ...cubby,
-    layers: [setSlot(front, slot, null), ...cubby.layers.slice(1)],
-  });
-  const cubbies = s.cubbies.map((c) => (c.id === cubbyId ? updated : c));
-  const [tray, toSlot] = insertGrouped(s.tray, { uid: item.uid, kind: item.kind, fromCubby: cubbyId, fromSlot: slot });
+function handlePick(s: GameState, cellId: number): StepResult {
+  if (!isActivePlay(s) || s.tray.length >= TRAY_MAX) return stay(s);
+  const cell = s.cells[cellId];
+  const item = cell?.stack[0];
+  if (!cell || !item) return stay(s);
+  const rest = cell.stack.slice(1);
+  const cells = s.cells.map((c) => (c.id === cellId ? { ...c, stack: rest } : c));
+  const [tray, toSlot] = insertGrouped(s.tray, { uid: item.uid, kind: item.kind, fromCell: cellId });
   const pair = tray.filter((t) => t.kind === item.kind).length === 2;
-  const fx: FxEvent[] = [{ kind: 'fly', item: item.kind, fromCubby: cubbyId, fromSlot: slot, toSlot, pair }];
+  const fx: FxEvent[] = [{ kind: 'fly', item: item.kind, fromCell: cellId, toSlot, pair }];
   let score = s.score;
   let save = s.save;
-  if (revealed) fx.push({ kind: 'reveal', cubbyId });
-  else if (isCubbyEmpty(updated)) {
+  if (rest.length > 0) fx.push({ kind: 'reveal', cellId });
+  else {
     score += 50;
     save = { ...save, bestScore: Math.max(save.bestScore, score), coins: save.coins + 5 };
-    fx.push({ kind: 'cubbyClear', cubbyId });
+    fx.push({ kind: 'cellClear', cellId });
   }
-  return finalizePick({ ...s, save, cubbies, tray, score, idleSec: 0 }, fx);
+  return finalizePick({ ...s, save, cells, tray, score, idleSec: 0 }, fx);
 }
 
 function handleBooster(s: GameState, id: BoosterId, free: boolean): StepResult {
@@ -191,9 +169,9 @@ function handleRevive(s: GameState): StepResult {
   if (s.modal.kind !== 'revive') return stay(s);
   const rescued = s.tray.slice(-3);
   const tray = s.tray.slice(0, Math.max(0, s.tray.length - 3));
-  let cubbies: readonly Cubby[] = s.cubbies;
-  for (const t of rescued) cubbies = returnItemToCubbies(cubbies, t);
-  return stay({ ...s, cubbies, tray, revived: true, idleSec: 0, modal: { kind: 'none' } }, [{ kind: 'undo' }]);
+  let cells: readonly Cell[] = s.cells;
+  for (const t of rescued) cells = returnItemToCells(cells, t);
+  return stay({ ...s, cells, tray, revived: true, idleSec: 0, modal: { kind: 'none' } }, [{ kind: 'undo' }]);
 }
 
 function handleTick(s: GameState, dt: number): StepResult {
@@ -210,6 +188,14 @@ function handleDouble(s: GameState): StepResult {
   return stay({ ...s, save, modal: { ...s.modal, coins: s.modal.coins * 2, doubled: true } }, [{ kind: 'win' }]);
 }
 
+function handleStart(s: GameState, level?: number): StepResult {
+  const target = level !== undefined && level >= 1 && level <= s.save.level ? level : s.save.level;
+  if (target === s.spec.level && s.wave === 1 && s.cleared === 0 && s.tray.length === 0) {
+    return stay({ ...s, modal: { kind: 'none' }, idleSec: 0 });
+  }
+  return stay(loadBoard(s.save, target, 1, false));
+}
+
 function handleNextLevel(s: GameState): StepResult {
   const wantAd = s.spec.level >= 2 && s.adCooldown <= 0;
   const next = loadBoard(s.save, s.spec.level + 1, 1, false);
@@ -220,8 +206,9 @@ function handleNextLevel(s: GameState): StepResult {
 
 const HANDLERS: Readonly<Record<Action['type'], (s: GameState, a: Action) => StepResult>> = {
   tick: (s, a) => (a.type === 'tick' ? handleTick(s, a.dt) : stay(s)),
-  start: (s) => stay({ ...s, modal: { kind: 'none' }, idleSec: 0 }),
-  pick: (s, a) => (a.type === 'pick' ? handlePick(s, a.cubbyId, a.slot) : stay(s)),
+  start: (s, a) => handleStart(s, a.type === 'start' ? a.level : undefined),
+  openMap: (s) => stay({ ...s, modal: { kind: 'map' } }),
+  pick: (s, a) => (a.type === 'pick' ? handlePick(s, a.cellId) : stay(s)),
   booster: (s, a) => (a.type === 'booster' ? handleBooster(s, a.id, a.free === true) : stay(s)),
   revive: (s) => handleRevive(s),
   doubleCoins: (s) => handleDouble(s),

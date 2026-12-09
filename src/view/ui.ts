@@ -1,11 +1,13 @@
 import { CHARGE_MAX, COMBO_WINDOW, TRAY_MAX } from '../core/engine';
-import type { BoosterId, Cubby, GameState, ItemKind, Modal, SlotItem, Stars } from '../core/types';
+import type { BoosterId, Cell, GameState, ItemKind, Modal, Stars } from '../core/types';
+import { renderSagaMap } from './map';
 
 const svg = (d: string): string => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
   vol: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/>'),
   mute: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>'),
   pause: svg('<path d="M8 5v14M16 5v14"/>'),
+  map: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6zM9 4v14M15 6v14"/>'),
   play: svg('<polygon points="7,5 19,12 7,19" fill="currentColor" stroke="none"/>'),
 } as const;
 
@@ -31,44 +33,29 @@ function firstDupKind(kinds: readonly ItemKind[]): ItemKind | null {
 
 function idleHintKind(s: GameState, guide: boolean): ItemKind | null {
   if (guide || s.idleSec < 4 || s.modal.kind !== 'none') return null;
-  const frontKinds = s.cubbies.flatMap((c) =>
-    [...(c.layers[0] ?? [])].filter((x): x is SlotItem => x !== null).map((x) => x.kind),
-  );
+  const frontKinds = s.cells.map((c) => c.stack[0]?.kind).filter((k): k is ItemKind => k !== undefined);
   const frontSet = new Set(frontKinds);
   const inTray = s.tray.find((t) => frontSet.has(t.kind));
   return inTray ? inTray.kind : firstDupKind(frontKinds);
 }
 
-type SlotCtx = Readonly<{ guide: boolean; pairs: ReadonlySet<ItemKind>; idle: ItemKind | null }>;
+type CellCtx = Readonly<{ guide: boolean; pairs: ReadonlySet<ItemKind>; idle: ItemKind | null }>;
 
-function slotAccent(c: Cubby, slot: 0 | 1 | 2, kind: ItemKind, x: SlotCtx): readonly [string, string] {
-  if (x.guide && c.id < 3 && slot === 1 && kind === 'latte') return [' guide', '<span class="tap-tag">TAP!</span>'];
+function cellAccent(c: Cell, kind: ItemKind, x: CellCtx): readonly [string, string] {
+  if (x.guide && c.id < 3 && kind === 'latte') return [' guide', '<span class="tap-tag">TAP!</span>'];
   if (x.pairs.has(kind)) return [' pair-glow', ''];
   return [x.idle === kind ? ' idle-hint' : '', ''];
 }
 
-function renderSlot(c: Cubby, slot: 0 | 1 | 2, x: SlotCtx): string {
-  const it = c.layers[0]?.[slot];
-  if (!it) return '<div class="slot empty"></div>';
-  const [accent, tag] = slotAccent(c, slot, it.kind, x);
-  const delay = ((c.id * 3 + slot) * 0.37).toFixed(2);
-  return `<button class="slot item-btn${accent}" style="--d:${delay}s" data-act="pick" data-cubby="${c.id}" data-slot="${slot}" aria-label="${it.kind}">${tag}<img src="./items/${it.kind}.webp" alt="${it.kind}" draggable="false" /></button>`;
-}
-
-function renderCubby(c: Cubby, x: SlotCtx): string {
-  const back = c.layers[1];
-  const backHtml = back
-    ? `<div class="row-back">${back
-        .map((it) =>
-          it
-            ? `<img class="peek-img" src="./items/${it.kind}.webp" alt="" draggable="false" />`
-            : '<span class="sp"></span>',
-        )
-        .join('')}</div>`
-    : '';
-  const frontHtml = `<div class="row-front">${([0, 1, 2] as const).map((slot) => renderSlot(c, slot, x)).join('')}</div>`;
-  const depth = c.layers.length > 1 ? `<i class="depth-badge">+${c.layers.length - 1}</i>` : '';
-  return `<div class="cubby" data-cubby-box="${c.id}">${depth}${backHtml}${frontHtml}<div class="shelf-lip"></div></div>`;
+function renderCell(c: Cell, x: CellCtx): string {
+  const top = c.stack[0];
+  if (!top) return `<div class="cell cleared" data-cell-box="${c.id}"><div class="shelf-lip"></div></div>`;
+  const next = c.stack[1];
+  const peek = next ? `<img class="peek-one" src="./items/${next.kind}.webp" alt="" draggable="false" />` : '';
+  const depth = c.stack.length > 1 ? `<i class="depth-badge">+${c.stack.length - 1}</i>` : '';
+  const [accent, tag] = cellAccent(c, top.kind, x);
+  const delay = (c.id * 0.27).toFixed(2);
+  return `<div class="cell" data-cell-box="${c.id}">${depth}${peek}<button class="slot item-btn${accent}" style="--d:${delay}s" data-act="pick" data-cell="${c.id}" aria-label="${top.kind}">${tag}<img src="./items/${top.kind}.webp" alt="${top.kind}" draggable="false" /></button><div class="shelf-lip"></div></div>`;
 }
 
 function renderTray(s: GameState, pairs: ReadonlySet<ItemKind>): string {
@@ -107,7 +94,7 @@ function renderRevive(canAd: boolean): string {
   const adBtn = canAd
     ? `<button class="cta-btn gold" data-act="reviveAd">${IC.play} Watch Ad · Clear 3 Slots</button>`
     : '<button class="cta-btn gold" data-act="reviveFree">Free Revive (+3 Slots)</button>';
-  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag warn">DOCK FULL!</div><h2>KEEP BLASTING!</h2><p class="lead">Return 3 items to the shelves and keep your score streak alive!</p><div class="btn-stack">${adBtn}<button class="cta-btn ghost" data-act="restart">Restart Stage</button></div></div></div>`;
+  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag warn">DOCK FULL!</div><h2>KEEP BLASTING!</h2><p class="lead">Return 3 items to the board and keep your score streak alive!</p><div class="btn-stack">${adBtn}<button class="cta-btn ghost" data-act="restart">Restart Stage</button></div></div></div>`;
 }
 
 function renderWin(s: GameState, m: Extract<Modal, { kind: 'win' }>, canAd: boolean): string {
@@ -115,18 +102,17 @@ function renderWin(s: GameState, m: Extract<Modal, { kind: 'win' }>, canAd: bool
     canAd && !m.doubled
       ? `<button class="cta-btn gold" data-act="doubleAd">${IC.play} Watch Ad · Claim 2× (+${m.coins})</button>`
       : '';
+  const chestTag = m.chestBonus ? '<div class="best-badge">MILESTONE BONUS +1 MAGNET!</div>' : '';
   const bestTag = m.isBest ? '<div class="best-badge">NEW BEST SCORE!</div>' : '';
-  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag win">STAGE ${s.spec.level} CLEAR!</div><div class="stars-big">${starRow(m.stars)}</div>${bestTag}<div class="win-score">${s.score.toLocaleString()}</div><div class="coin-award">${icon3d('coin')} +${m.coins} Coins</div><div class="btn-stack">${dblBtn}<button class="cta-btn pink" data-act="nextLevel">Next Stage ▸</button></div></div></div>`;
+  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag win">STAGE ${s.spec.level} CLEAR!</div><div class="stars-big">${starRow(m.stars)}</div>${chestTag}${bestTag}<div class="win-score">${s.score.toLocaleString()}</div><div class="coin-award">${icon3d('coin')} +${m.coins} Coins</div><div class="btn-stack">${dblBtn}<button class="cta-btn pink" data-act="nextLevel">Next Stage ▸</button><button class="cta-btn ghost" data-act="openMap">View Path Map</button></div></div></div>`;
 }
 
 function renderModal(s: GameState, canAd: boolean): string {
   const m = s.modal;
   if (m.kind === 'none') return '';
-  if (m.kind === 'title') {
-    return `<div class="modal-backdrop"><div class="card hero-card"><h1 class="sr-only">GLAM SORT!</h1><img class="hero-logo" src="./ui/logo.webp" alt="GLAM SORT!" draggable="false"/><p class="lead">Tap <b>3 glowing 3D items</b> to blast shelves, chain streaks &amp; chase your Best Score!</p><div class="hero-preview"><img src="./items/latte.webp" alt=""/><img src="./items/perfume.webp" alt=""/><img src="./items/crown.webp" alt=""/></div><button class="cta-btn pink" data-act="start">${IC.play} PLAY STAGE ${s.spec.level}</button><div class="hero-meta"><span>${icon3d('star')} Best ${s.save.bestScore.toLocaleString()}</span><span>${icon3d('coin')} ${s.save.coins}</span></div></div></div>`;
-  }
+  if (m.kind === 'map') return renderSagaMap(s, IC.play);
   if (m.kind === 'pause') {
-    return `<div class="modal-backdrop"><div class="card"><h2>PAUSED</h2><p class="lead">Stage ${s.spec.level} · Wave ${s.wave}/3 · Score ${s.score.toLocaleString()}</p><div class="btn-stack"><button class="cta-btn pink" data-act="resume">Resume</button><button class="cta-btn ghost" data-act="restart">Restart Stage</button><button class="cta-btn ghost" data-act="mute">${s.save.muted ? 'Unmute Sound' : 'Mute Sound'}</button></div></div></div>`;
+    return `<div class="modal-backdrop"><div class="card"><h2>PAUSED</h2><p class="lead">Stage ${s.spec.level}: ${s.spec.name} · Wave ${s.wave}/3</p><div class="btn-stack"><button class="cta-btn pink" data-act="resume">Resume</button><button class="cta-btn ghost" data-act="openMap">Stage Path Map</button><button class="cta-btn ghost" data-act="restart">Restart Stage</button><button class="cta-btn ghost" data-act="mute">${s.save.muted ? 'Unmute Sound' : 'Mute Sound'}</button></div></div></div>`;
   }
   return m.kind === 'revive' ? renderRevive(canAd) : renderWin(s, m, canAd);
 }
@@ -145,7 +131,7 @@ function renderStreakStrip(s: GameState, hot: boolean): string {
   const left =
     s.combo >= 2
       ? `<div class="combo-chip${hot ? ' hot' : ''}">${icon3d('fire')}<span>COMBO ×${s.combo}</span><i class="fuse"><b data-fuse style="width:${Math.round((s.comboLeft / COMBO_WINDOW) * 100)}%"></b></i></div>`
-      : `<div class="lv-chip">STAGE ${s.spec.level} · ${s.wave}/3</div>`;
+      : `<button class="lv-chip" data-act="openMap" aria-label="Stage Map">${IC.map} STAGE ${s.spec.level} · ${s.wave}/3</button>`;
   const pips = Array.from({ length: CHARGE_MAX }, (_, i) => `<i class="pip${i < s.charge ? ' on' : ''}"></i>`).join('');
   return `<div class="sub-strip">${left}<div class="charge-wrap" title="Fill for Free Magnet">${icon3d('magnet', 'ch-ico')}<div class="pips">${pips}</div><span class="wave-cnt">${s.cleared}/${s.totalTriples}</span></div></div>`;
 }
@@ -154,7 +140,7 @@ export function renderApp(s: GameState, canAd: boolean, shownScore: number): str
   const guide = s.spec.level === 1 && s.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
   const hot = s.combo >= 3;
   const pairs = pairKindsOf(s);
-  const slotCtx: SlotCtx = { guide, pairs, idle: idleHintKind(s, guide) };
+  const ctx: CellCtx = { guide, pairs, idle: idleHintKind(s, guide) };
   return `<div class="shell${hot ? ' fever' : ''}">
     <header class="hud-top">
       <div class="stat-pill best">${icon3d('star')}<span>${Math.max(s.save.bestScore, s.score).toLocaleString()}</span></div>
@@ -166,7 +152,7 @@ export function renderApp(s: GameState, canAd: boolean, shownScore: number): str
       </div>
     </header>
     ${renderStreakStrip(s, hot)}
-    <main class="cabinet cols-${s.spec.cols}">${s.cubbies.map((c) => renderCubby(c, slotCtx)).join('')}</main>
+    <main class="cabinet grid-${s.spec.cols}">${s.cells.map((c) => renderCell(c, ctx)).join('')}</main>
     <footer class="dock">${renderTray(s, pairs)}${renderBoosters(s, canAd)}</footer>
     ${renderModal(s, canAd)}
   </div>`;

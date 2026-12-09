@@ -17,6 +17,7 @@ import {
   playFxSound,
   playUiClick,
   preloadAudio,
+  setAdMuted,
   setBgmActive,
   setPortalMuted,
   setUserMuted,
@@ -33,7 +34,7 @@ function renderKey(s: GameState): string {
   return JSON.stringify([
     s.spec.level,
     s.wave,
-    s.cubbies,
+    s.cells,
     s.tray,
     s.combo,
     s.charge,
@@ -86,6 +87,7 @@ function dispatch(a: Action): void {
     storeSave(writeData, state.save);
   }
   const active = isActivePlay(state);
+  setAdMuted(state.adPlaying);
   setLive(active);
   setBgmActive(active && !document.hidden);
   if (res.fx.length > 0) handleFx(res.fx);
@@ -102,11 +104,6 @@ async function runRewarded(onDone: () => void): Promise<void> {
 
 const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
 
-function asSlot(v: string): 0 | 1 | 2 {
-  if (v === '1') return 1;
-  return v === '2' ? 2 : 0;
-}
-
 function triggerBooster(arg: string): void {
   const id = asBooster(arg);
   if (id === null) return;
@@ -116,8 +113,9 @@ function triggerBooster(arg: string): void {
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
   start: () => dispatch({ type: 'start' }),
-  pick: (el) =>
-    dispatch({ type: 'pick', cubbyId: Number(el.dataset['cubby'] ?? 0), slot: asSlot(el.dataset['slot'] ?? '0') }),
+  playStage: (el) => dispatch({ type: 'start', level: Number(el.dataset['level'] ?? 1) }),
+  openMap: () => dispatch({ type: 'openMap' }),
+  pick: (el) => dispatch({ type: 'pick', cellId: Number(el.dataset['cell'] ?? 0) }),
   booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
   reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
   reviveFree: () => dispatch({ type: 'revive' }),

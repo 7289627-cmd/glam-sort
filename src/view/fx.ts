@@ -126,8 +126,8 @@ function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
   setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.95, col, big: ev.combo >= 2 });
 }
 
-function emitCubbyClear(cubbyId: number): void {
-  const from = centerOf(`[data-cubby-box="${cubbyId}"]`);
+function emitCellClear(cellId: number): void {
+  const from = centerOf(`[data-cell-box="${cellId}"]`);
   const to = centerOf('[data-coins]');
   const coin = imgs.get('coin');
   if (!from) return;
@@ -135,7 +135,7 @@ function emitCubbyClear(cubbyId: number): void {
   burstAt(from[0], from[1], 14, 190);
   if (to && coin) flyers.push({ img: coin, x0: from[0], y0: from[1], x1: to[0], y1: to[1], t: 0, dur: 0.48, sz: 34 });
   setBanner(
-    { text: 'SHELF CLEAR!', sub: '+50', x: from[0], y: from[1], t: 0, dur: 0.85, col: '#ffe066', big: false },
+    { text: 'TILE CLEAR!', sub: '+50', x: from[0], y: from[1], t: 0, dur: 0.85, col: '#ffe066', big: false },
     false,
   );
 }
@@ -143,16 +143,16 @@ function emitCubbyClear(cubbyId: number): void {
 const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>> = {
   fly: (ev) => {
     if (ev.kind !== 'fly') return;
-    const a = centerOf(`[data-cubby="${ev.fromCubby}"][data-slot="${ev.fromSlot}"]`);
+    const a = centerOf(`[data-cell="${ev.fromCell}"]`);
     const b = centerOf(`[data-tray="${ev.toSlot}"]`);
     const img = imgs.get(ev.item);
-    if (a && b && img) flyers.push({ img, x0: a[0], y0: a[1], x1: b[0], y1: b[1], t: 0, dur: 0.2, sz: 72 });
+    if (a && b && img) flyers.push({ img, x0: a[0], y0: a[1], x1: b[0], y1: b[1], t: 0, dur: 0.2, sz: 78 });
   },
   pop: (ev) => {
     if (ev.kind === 'pop') emitPop(ev);
   },
-  cubbyClear: (ev) => {
-    if (ev.kind === 'cubbyClear') emitCubbyClear(ev.cubbyId);
+  cellClear: (ev) => {
+    if (ev.kind === 'cellClear') emitCellClear(ev.cellId);
   },
   bonusMagnet: () => {
     const pt = centerOf('[data-arg="magnet"]') ?? [vw / 2, vh * 0.9];

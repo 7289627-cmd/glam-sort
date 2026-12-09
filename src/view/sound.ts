@@ -34,6 +34,7 @@ let bgmNode: AudioBufferSourceNode | null = null;
 let activeVo: AudioBufferSourceNode | null = null;
 let muted = false;
 let portalMuted = false;
+let adMuted = false;
 let bgmWanted = false;
 let loadingStarted = false;
 let lastVoTime = -99;
@@ -42,7 +43,7 @@ let voCursor = 0;
 const rawCache = new Map<ClipId, Promise<ArrayBuffer | null>>();
 const buffers = new Map<ClipId, AudioBuffer>();
 
-export const isAudioMuted = (): boolean => muted || portalMuted;
+export const isAudioMuted = (): boolean => muted || portalMuted || adMuted;
 
 function syncMaster(): void {
   if (!master || !ctx) return;
@@ -145,6 +146,11 @@ export const setPortalMuted = (m: boolean): void => {
   syncMaster();
 };
 
+export const setAdMuted = (m: boolean): void => {
+  adMuted = m;
+  syncMaster();
+};
+
 function play(o: PlayOpts): void {
   if (isAudioMuted() || !ctx || !busIn) return;
   const buf = buffers.get(o.clip);
@@ -216,7 +222,7 @@ function sfxPop(combo: number): void {
 const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
   fly: (ev) => sfxTap(ev.kind === 'fly' && ev.pair),
   pop: (ev) => sfxPop(ev.kind === 'pop' ? ev.combo : 1),
-  cubbyClear: () => {
+  cellClear: () => {
     play({ clip: 'sparkle', semi: 5, gain: 0.44 });
     play({ clip: 'marimba-c5', semi: 7, gain: 0.35, delay: 0.03 });
   },

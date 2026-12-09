@@ -25,33 +25,33 @@ export type Stars = 1 | 2 | 3;
 export type Charges = Readonly<Record<BoosterId, number>>;
 
 export type SlotItem = Readonly<{ uid: number; kind: ItemKind }>;
-export type Row3 = readonly [SlotItem | null, SlotItem | null, SlotItem | null];
-export type Cubby = Readonly<{ id: number; layers: readonly Row3[] }>;
-export type TrayItem = Readonly<{ uid: number; kind: ItemKind; fromCubby: number; fromSlot: 0 | 1 | 2 }>;
+export type Cell = Readonly<{ id: number; stack: readonly SlotItem[] }>;
+export type TrayItem = Readonly<{ uid: number; kind: ItemKind; fromCell: number }>;
 
 export type LevelSpec = Readonly<{
   level: number;
-  cols: 2 | 3;
+  name: string;
+  cols: 3 | 4;
   rows: 3 | 4;
-  layers: 2 | 3;
   kinds: number;
   triples: number;
+  chest?: boolean;
 }>;
 
 export type Modal =
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'title' }>
+  | Readonly<{ kind: 'map' }>
   | Readonly<{ kind: 'pause' }>
   | Readonly<{ kind: 'revive' }>
-  | Readonly<{ kind: 'win'; stars: Stars; coins: number; doubled: boolean; isBest: boolean }>;
+  | Readonly<{ kind: 'win'; stars: Stars; coins: number; doubled: boolean; isBest: boolean; chestBonus: boolean }>;
 
 export type FxEvent =
-  | Readonly<{ kind: 'fly'; item: ItemKind; fromCubby: number; fromSlot: 0 | 1 | 2; toSlot: number; pair: boolean }>
+  | Readonly<{ kind: 'fly'; item: ItemKind; fromCell: number; toSlot: number; pair: boolean }>
   | Readonly<{ kind: 'pop'; item: ItemKind; slots: readonly number[]; combo: number; pts: number; coins: number }>
-  | Readonly<{ kind: 'cubbyClear'; cubbyId: number }>
+  | Readonly<{ kind: 'cellClear'; cellId: number }>
   | Readonly<{ kind: 'bonusMagnet' }>
   | Readonly<{ kind: 'boardClear'; wave: number; pts: number }>
-  | Readonly<{ kind: 'reveal'; cubbyId: number }>
+  | Readonly<{ kind: 'reveal'; cellId: number }>
   | Readonly<{ kind: 'shuffle' }>
   | Readonly<{ kind: 'undo' }>
   | Readonly<{ kind: 'win' }>
@@ -59,11 +59,12 @@ export type FxEvent =
   | Readonly<{ kind: 'warn' }>;
 
 export type SaveState = Readonly<{
-  v: 4;
+  v: 5;
   level: number;
   bestScore: number;
   coins: number;
   charges: Charges;
+  stars: Readonly<Record<string, Stars>>;
   muted: boolean;
 }>;
 
@@ -71,7 +72,7 @@ export type GameState = Readonly<{
   save: SaveState;
   spec: LevelSpec;
   wave: 1 | 2 | 3;
-  cubbies: readonly Cubby[];
+  cells: readonly Cell[];
   tray: readonly TrayItem[];
   score: number;
   combo: number;
@@ -89,8 +90,9 @@ export type GameState = Readonly<{
 }>;
 
 export type Action =
-  | Readonly<{ type: 'start' }>
-  | Readonly<{ type: 'pick'; cubbyId: number; slot: 0 | 1 | 2 }>
+  | Readonly<{ type: 'start'; level?: number }>
+  | Readonly<{ type: 'openMap' }>
+  | Readonly<{ type: 'pick'; cellId: number }>
   | Readonly<{ type: 'tick'; dt: number }>
   | Readonly<{ type: 'booster'; id: BoosterId; free?: boolean }>
   | Readonly<{ type: 'revive' }>

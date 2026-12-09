@@ -1,5 +1,5 @@
 import { ITEMS } from './types';
-import type { Cubby, ItemKind, LevelSpec, Row3, SlotItem } from './types';
+import type { Cell, ItemKind, LevelSpec, SlotItem } from './types';
 
 export function nextRand(seed: number): readonly [number, number] {
   const s = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -20,35 +20,36 @@ export function shuffleArr<T>(arr: readonly T[], seed: number): readonly [readon
   return [out, s];
 }
 
-const LEVELS: readonly LevelSpec[] = [
-  { level: 1, cols: 2, rows: 3, layers: 2, kinds: 5, triples: 8 },
-  { level: 2, cols: 2, rows: 3, layers: 2, kinds: 6, triples: 10 },
-  { level: 3, cols: 3, rows: 3, layers: 2, kinds: 8, triples: 12 },
-  { level: 4, cols: 3, rows: 3, layers: 2, kinds: 9, triples: 14 },
-  { level: 5, cols: 3, rows: 3, layers: 3, kinds: 10, triples: 16 },
-  { level: 6, cols: 3, rows: 3, layers: 3, kinds: 12, triples: 18 },
-  { level: 7, cols: 3, rows: 4, layers: 2, kinds: 12, triples: 20 },
-  { level: 8, cols: 3, rows: 4, layers: 3, kinds: 14, triples: 22 },
-  { level: 9, cols: 3, rows: 4, layers: 3, kinds: 15, triples: 24 },
-  { level: 10, cols: 3, rows: 4, layers: 3, kinds: 16, triples: 26 },
-  { level: 11, cols: 3, rows: 4, layers: 3, kinds: 17, triples: 28 },
-  { level: 12, cols: 3, rows: 4, layers: 3, kinds: 18, triples: 30 },
+export const SAGA_STAGES: readonly LevelSpec[] = [
+  { level: 1, name: 'Vanity Corner', cols: 3, rows: 3, kinds: 5, triples: 6 },
+  { level: 2, name: 'Latte Lounge', cols: 4, rows: 4, kinds: 6, triples: 10 },
+  { level: 3, name: 'Lipstick Alley', cols: 4, rows: 4, kinds: 7, triples: 12 },
+  { level: 4, name: 'Perfume Pavilion', cols: 4, rows: 4, kinds: 8, triples: 13 },
+  { level: 5, name: 'Macaron Terrace', cols: 4, rows: 4, kinds: 9, triples: 14, chest: true },
+  { level: 6, name: 'Velvet Runway', cols: 4, rows: 4, kinds: 10, triples: 15 },
+  { level: 7, name: 'Diamond Vault', cols: 4, rows: 4, kinds: 11, triples: 16 },
+  { level: 8, name: 'Rosewood Salon', cols: 4, rows: 4, kinds: 12, triples: 17 },
+  { level: 9, name: 'Champagne Suite', cols: 4, rows: 4, kinds: 14, triples: 18 },
+  { level: 10, name: 'Crown Gallery', cols: 4, rows: 4, kinds: 15, triples: 19, chest: true },
+  { level: 11, name: 'Starlight Gala', cols: 4, rows: 4, kinds: 16, triples: 20 },
+  { level: 12, name: 'Royal Penthouse', cols: 4, rows: 4, kinds: 18, triples: 21, chest: true },
 ];
 
 export function levelSpec(level: number, wave: 1 | 2 | 3 = 1): LevelSpec {
-  const base = LEVELS[level - 1] ?? {
+  const base = SAGA_STAGES[level - 1] ?? {
     level,
-    cols: 3,
+    name: `VIP Boutique ${level}`,
+    cols: 4,
     rows: 4,
-    layers: 3,
     kinds: 18,
-    triples: Math.min(34, 28 + (level % 6)),
+    triples: Math.min(24, 19 + (level % 5)),
+    chest: level % 5 === 0,
   };
   if (wave === 1) return base;
   return {
     ...base,
     kinds: Math.min(ITEMS.length, base.kinds + wave - 1),
-    triples: Math.min(base.cols * base.rows * base.layers, base.triples + (wave - 1) * 2),
+    triples: base.triples + (wave - 1) * 2,
   };
 }
 
@@ -63,64 +64,39 @@ function buildPool(spec: LevelSpec, wave: 1 | 2 | 3, seed: number): readonly [re
   return shuffleArr(pool, s1);
 }
 
-export function allItems(cubbies: readonly Cubby[]): readonly SlotItem[] {
-  return cubbies.flatMap((c) => c.layers.flatMap((l) => l.filter((x): x is SlotItem => x !== null)));
+export function allItems(cells: readonly Cell[]): readonly SlotItem[] {
+  return cells.flatMap((c) => c.stack);
 }
 
-function fixLevel1Tutorial(cubbies: readonly Cubby[]): readonly Cubby[] {
-  const flat = allItems(cubbies);
+function fixLevel1Tutorial(cells: readonly Cell[]): readonly Cell[] {
+  const flat = allItems(cells);
   const lattes = flat.filter((x) => x.kind === 'latte').slice(0, 3);
   const rest = flat.filter((x) => !lattes.some((l) => l.uid === x.uid));
-  if (lattes.length < 3) return cubbies;
-  const fronts: Row3[] = cubbies.map((_, ci) => [
-    rest.shift() ?? null,
-    ci < 3 ? (lattes[ci] ?? null) : (rest.shift() ?? null),
-    rest.shift() ?? null,
-  ]);
-  return cubbies.map((c, ci) => {
-    const front = fronts[ci] ?? [null, null, null];
-    const back: Row3 = [rest.shift() ?? null, rest.shift() ?? null, rest.shift() ?? null];
-    return { ...c, layers: back.some((x) => x !== null) ? [front, back] : [front] };
+  if (lattes.length < 3) return cells;
+  const stacks: SlotItem[][] = cells.map((_, i) => {
+    const first = i < 3 ? lattes[i] : rest.shift();
+    return first ? [first] : [];
   });
-}
-
-function sliceRow(pool: readonly ItemKind[], offset: number): readonly [Row3, number] {
-  const mk = (i: number): SlotItem | null => {
-    const k = pool[offset + i];
-    return k !== undefined ? { uid: offset + i + 1, kind: k } : null;
-  };
-  return [[mk(0), mk(1), mk(2)], Math.min(pool.length, offset + 3)];
-}
-
-function fillLayers(
-  pool: readonly ItemKind[],
-  count: number,
-  layers: number,
-): readonly [readonly (readonly Row3[])[], number] {
-  let offset = 0;
-  const grid: Row3[][] = Array.from({ length: count }, () => []);
-  for (let l = 0; l < layers; l += 1) {
-    for (let c = 0; c < count; c += 1) {
-      const [row, next] = sliceRow(pool, offset);
-      offset = next;
-      if (row.some((x) => x !== null)) grid[c]?.push(row);
-    }
+  let idx = 0;
+  for (const item of rest) {
+    stacks[idx % cells.length]?.push(item);
+    idx += 1;
   }
-  return [grid, offset + 1];
+  return cells.map((c, i) => ({ ...c, stack: stacks[i] ?? [] }));
 }
 
 export function buildBoard(
   spec: LevelSpec,
   seed: number,
   wave: 1 | 2 | 3 = 1,
-): readonly [readonly Cubby[], number, number] {
+): readonly [readonly Cell[], number, number] {
   const count = spec.cols * spec.rows;
   const [pool, s1] = buildPool(spec, wave, seed);
-  const [grid, nextUid] = fillLayers(pool, count, spec.layers);
-  const base: Cubby[] = grid.map((layers, id) => ({
-    id,
-    layers: layers.length > 0 ? layers : [[null, null, null]],
-  }));
-  const cubbies = spec.level === 1 && wave === 1 ? fixLevel1Tutorial(base) : base;
-  return [cubbies, s1, nextUid];
+  const stacks: SlotItem[][] = Array.from({ length: count }, () => []);
+  pool.forEach((kind, i) => {
+    stacks[i % count]?.push({ uid: i + 1, kind });
+  });
+  const base: Cell[] = stacks.map((stack, id) => ({ id, stack }));
+  const cells = spec.level === 1 && wave === 1 ? fixLevel1Tutorial(base) : base;
+  return [cells, s1, pool.length + 1];
 }

@@ -1,13 +1,14 @@
-import type { Charges, SaveState } from '../core/types';
+import type { Charges, SaveState, Stars } from '../core/types';
 
-export const SAVE_KEY = 'glam_sort_save_v4';
+export const SAVE_KEY = 'glam_sort_save_v5';
 
 export const defaultSave = (): SaveState => ({
-  v: 4,
+  v: 5,
   level: 1,
   bestScore: 0,
   coins: 0,
   charges: { undo: 3, magnet: 2, shuffle: 2 },
+  stars: {},
   muted: false,
 });
 
@@ -24,22 +25,32 @@ function parseCharges(v: unknown, fb: Charges): Charges {
   };
 }
 
+function parseStars(v: unknown): Readonly<Record<string, Stars>> {
+  if (!isRec(v)) return {};
+  const out: Record<string, Stars> = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (val === 1 || val === 2 || val === 3) out[k] = val;
+  }
+  return out;
+}
+
 export function parseSave(raw: unknown): SaveState {
   const fb = defaultSave();
-  if (!isRec(raw) || raw['v'] !== 4) return fb;
+  if (!isRec(raw) || (raw['v'] !== 5 && raw['v'] !== 4)) return fb;
   return {
-    v: 4,
+    v: 5,
     level: intOr(raw['level'], fb.level, 1),
     bestScore: intOr(raw['bestScore'], fb.bestScore),
     coins: intOr(raw['coins'], fb.coins),
     charges: parseCharges(raw['charges'], fb.charges),
+    stars: parseStars(raw['stars']),
     muted: raw['muted'] === true,
   };
 }
 
 export function loadSave(read: (k: string) => string | null): SaveState {
   try {
-    const raw = read(SAVE_KEY);
+    const raw = read(SAVE_KEY) ?? read('glam_sort_save_v4');
     return raw !== null ? parseSave(JSON.parse(raw)) : defaultSave();
   } catch {
     return defaultSave();
