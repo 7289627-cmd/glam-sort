@@ -1,5 +1,5 @@
-// Hand-crafted symmetrical geometric vector icons (Block Blast / Royal Match craft).
-// Zero raster AI icon slop, zero system emojis.
+// Studio-crafted symmetrical duotone SVG icons (Block Blast / Royal Match craft).
+// Chunky legible silhouettes, zero harsh black strokes, zero system emojis.
 
 const svg = (cls: string, body: string): string =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" aria-hidden="true">${body}</svg>`;
@@ -7,44 +7,40 @@ const svg = (cls: string, body: string): string =>
 export const ICON = {
   crown: svg(
     'v-ic crown',
-    '<path d="M3 18h18l1.2-10.2-5.1 4-5.1-6.5-5.1 6.5-5.1-4L3 18z" fill="#ffd84d" stroke="#5a2b00" stroke-width="1.8" stroke-linejoin="round"/><rect x="4" y="18.2" width="16" height="2.6" rx="1.3" fill="#ffae1a" stroke="#5a2b00" stroke-width="1.5"/>',
+    '<path d="M2.8 17.6h18.4l1.1-9.8-5.1 3.8L12 5.4l-5.2 6.2-5.1-3.8 1.1 9.8z" fill="#ffd94a"/><path d="M3.8 18.6h16.4a1.3 1.3 0 010 2.6H3.8a1.3 1.3 0 010-2.6z" fill="#f5a600"/><circle cx="12" cy="4.4" r="1.4" fill="#fff4b8"/><circle cx="2.5" cy="7.2" r="1.2" fill="#fff4b8"/><circle cx="21.5" cy="7.2" r="1.2" fill="#fff4b8"/>',
   ),
   undo: svg(
-    'v-ic',
-    '<path d="M9.5 7.5L4.5 12l5 4.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 12h9a5 5 0 010 10h-2.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>',
+    'v-ic boost-ic',
+    '<path d="M9.6 5.2L3.5 10.6l6.1 5.4V12.6h4.2c2.8 0 4.6 1.5 4.6 3.7 0 1.4-.7 2.5-1.9 3.3a1 1 0 00.9 1.8c3.1-1.1 4.8-3.4 4.8-6.4 0-4.1-3.3-7.1-8.1-7.1H9.6V5.2z" fill="#ffffff"/>',
   ),
   magnet: svg(
-    'v-ic',
-    '<path d="M6 4v8a6 6 0 0012 0V4" stroke="#fff" stroke-width="3.2" stroke-linecap="butt"/><rect x="4.3" y="3.5" width="3.4" height="4" rx="1" fill="#ffe066"/><rect x="16.3" y="3.5" width="3.4" height="4" rx="1" fill="#ffe066"/>',
+    'v-ic boost-ic',
+    '<g transform="rotate(-18 12 12)"><path d="M5.5 7.5v5.8a6.5 6.5 0 0013 0V7.5h-4v5.8a2.5 2.5 0 01-5 0V7.5h-4z" fill="#ffffff"/><rect x="5.5" y="4.2" width="4" height="3.6" rx="1.1" fill="#ffe169"/><rect x="14.5" y="4.2" width="4" height="3.6" rx="1.1" fill="#ffe169"/><path d="M12 2.2l-.7 2.2M8.8 1.8l-.6 1.7M15.2 1.8l.6 1.7" stroke="#fff2a6" stroke-width="1.6" stroke-linecap="round"/></g>',
   ),
   shuffle: svg(
-    'v-ic',
-    '<path d="M16 4l3.5 3.5L16 11" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 17c3.5 0 5.5-9.5 10-9.5h4.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M16 13l3.5 3.5L16 20" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 7.5c2.2 0 3.7 2.2 5 4.8m1.6 2.8c1 1.4 2.1 1.9 3.4 1.9h4.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
+    'v-ic boost-ic',
+    '<path d="M17.5 3.6l3.9 3.6-3.9 3.6V8.6h-2.1c-1.8 0-2.9.9-4.1 2.9l-.6 1c-1.5 2.5-3.2 4.3-6.4 4.3H3.2a1.4 1.4 0 010-2.8h1.1c1.8 0 2.9-.9 4.1-2.9l.6-1c1.5-2.5 3.2-4.3 6.4-4.3h2.1V3.6z" fill="#ffffff"/><path d="M17.5 13.2l3.9 3.6-3.9 3.6v-2.2h-2.1c-2 0-3.5-.7-4.7-2l1.7-2.4c.8.9 1.7 1.6 3 1.6h2.1v-2.2zM3.2 6.8h1.1c2 0 3.5.7 4.7 2L7.3 11.2c-.8-.9-1.7-1.6-3-1.6H3.2a1.4 1.4 0 010-2.8z" fill="#d8fff0"/>',
   ),
   adPlay: svg(
     'v-ic sm',
-    '<rect x="2.5" y="4.5" width="19" height="15" rx="3.5" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="2"/><polygon points="10,8.5 16.5,12 10,15.5" fill="#fff"/>',
+    '<rect x="2.5" y="4.5" width="19" height="15" rx="3.8" fill="rgba(255,255,255,0.22)" stroke="#fff" stroke-width="2"/><polygon points="10,8.5 16.5,12 10,15.5" fill="#fff"/>',
   ),
-  play: svg('v-ic sm', '<polygon points="7,5 19,12 7,19" fill="currentColor"/>'),
+  play: svg('v-ic sm', '<polygon points="6.5,4.5 19.5,12 6.5,19.5" fill="currentColor"/>'),
   vol: svg(
     'v-ic',
-    '<path d="M10.5 5.5L6 9.5H3v5h3l4.5 4v-13z" fill="currentColor"/><path d="M15 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    '<path d="M10.5 5.5L6 9.5H3.2a1 1 0 00-1 1v3a1 1 0 001 1H6l4.5 4a1 1 0 001.7-.7V6.2a1 1 0 00-1.7-.7z" fill="currentColor"/><path d="M15.4 8.6a4.8 4.8 0 010 6.8M18.2 6.2a8.2 8.2 0 010 11.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   ),
   mute: svg(
     'v-ic',
-    '<path d="M10.5 5.5L6 9.5H3v5h3l4.5 4v-13z" fill="currentColor"/><path d="M16 9l5 6m0-6l-5 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    '<path d="M10.5 5.5L6 9.5H3.2a1 1 0 00-1 1v3a1 1 0 001 1H6l4.5 4a1 1 0 001.7-.7V6.2a1 1 0 00-1.7-.7z" fill="currentColor"/><path d="M16 9l5 6m0-6l-5 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
   ),
-  pause: svg(
+  gear: svg(
     'v-ic',
-    '<rect x="6" y="5" width="4.2" height="14" rx="1.6" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6" fill="currentColor"/>',
-  ),
-  palette: svg(
-    'v-ic',
-    '<circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2.2"/><circle cx="9.2" cy="9.5" r="1.4" fill="currentColor"/><circle cx="14.5" cy="9.2" r="1.4" fill="currentColor"/><circle cx="15.5" cy="14" r="1.4" fill="currentColor"/><circle cx="9.5" cy="14.5" r="1.4" fill="currentColor"/>',
+    '<path d="M19.4 13.5a7.7 7.7 0 000-3l2-1.5-2-3.4-2.3.9a7.6 7.6 0 00-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 00-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.7 7.7 0 000 3l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 002.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 002.6-1.5l2.3.9 2-3.4-2-1.5z" fill="currentColor"/><circle cx="12" cy="12" r="3.2" fill="#2d1044"/>',
   ),
   restart: svg(
     'v-ic sm',
-    '<path d="M4.5 12a7.5 7.5 0 102.2-5.3L4.5 9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 4.5V9h4.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    '<path d="M4.5 12a7.5 7.5 0 102.2-5.3L4.5 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 4.5V9h4.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
   ),
   bolt: svg('v-ic sm', '<polygon points="13,2 4.5,13.5 11.5,13.5 10.5,22 19.5,10.5 12.5,10.5" fill="#ffe066"/>'),
   lock: svg(

@@ -42,8 +42,8 @@ function renderGameOver(s: GameState, m: Extract<Modal, { kind: 'gameover' }>): 
   </div></div>`;
 }
 
-function renderThemes(s: GameState): string {
-  const tiles = THEMES.map((t) => {
+function renderThemeRow(s: GameState): string {
+  return THEMES.map((t) => {
     const unlocked = themeUnlocked(s.save, t.id);
     const active = s.save.theme === t.id;
     let status = `${ICON.lock} ${t.unlockScore.toLocaleString()}`;
@@ -55,24 +55,21 @@ function renderThemes(s: GameState): string {
       <span class="t-meta">${status}</span>
     </button>`;
   }).join('');
-  return `<div class="modal-backdrop"><div class="card wide-card">
-    <h2>BOARD THEMES</h2>
-    <p class="lead">Beat high-score milestones to unlock new palettes.</p>
-    <div class="theme-grid">${tiles}</div>
-    <button class="cta-btn ghost" data-act="resume">Back to Board</button>
-  </div></div>`;
 }
 
 function renderPause(s: GameState): string {
-  const muteLabel = s.save.muted ? 'Unmute Sound' : 'Mute Sound';
-  return `<div class="modal-backdrop"><div class="card">
-    <h2>PAUSED</h2>
+  const muteLabel = s.save.muted ? 'Sound: OFF' : 'Sound: ON';
+  return `<div class="modal-backdrop"><div class="card wide-card">
+    <h2>SETTINGS</h2>
     <p class="lead">Wave ${s.spec.wave} · Score ${s.score.toLocaleString()}</p>
+    <div class="sec-label">BOARD PALETTE</div>
+    <div class="theme-grid">${renderThemeRow(s)}</div>
     <div class="btn-stack">
       <button class="cta-btn green" data-act="resume">${ICON.play} RESUME</button>
-      <button class="cta-btn ghost" data-act="openThemes">${ICON.palette} Board Themes</button>
-      <button class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
-      <button class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
+      <div class="btn-row">
+        <button class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
+        <button class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
+      </div>
     </div>
   </div></div>`;
 }
@@ -82,8 +79,8 @@ type ModalFn = (s: GameState, canAd: boolean) => string;
 const RENDERERS: Readonly<Record<Modal['kind'], ModalFn>> = {
   revive: (s, canAd) => (s.modal.kind === 'revive' ? renderRevive(s, s.modal, canAd) : ''),
   gameover: (s) => (s.modal.kind === 'gameover' ? renderGameOver(s, s.modal) : ''),
-  themes: (s) => renderThemes(s),
   pause: (s) => renderPause(s),
+  title: () => '',
   none: () => '',
 };
 

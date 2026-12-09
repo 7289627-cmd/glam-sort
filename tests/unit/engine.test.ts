@@ -25,8 +25,10 @@ function fillTrayDistinct(s0: GameState): GameState {
 }
 
 describe('GLAM SORT! Block-Blast Endless Engine', () => {
-  it('starts straight on Wave 1 (3x3) and scales Wave 2-10 into Big 4x4 with solvable pinch boards', () => {
-    const g = initGame(defaultSave());
+  it('opens on clean title screen, plays into Wave 1 (3x3), and scales Wave 2-10 into solvable 4x4 pinch boards', () => {
+    const t = initGame(defaultSave());
+    expect(t.modal.kind).toBe('title');
+    const g = step(t, { type: 'play' }).state;
     expect(g.modal.kind).toBe('none');
     expect(g.spec.cols).toBe(3);
     expect(g.cells.length).toBe(9);
@@ -41,7 +43,7 @@ describe('GLAM SORT! Block-Blast Endless Engine', () => {
   });
 
   it('grows the run bar, awards milestone booster, and seamlessly rolls Wave 1 into Big 4x4 Wave 2', () => {
-    let g: GameState = initGame(defaultSave());
+    let g: GameState = step(initGame(defaultSave()), { type: 'play' }).state;
     let sawMilestone = false;
     let sawWaveClear = false;
     for (let i = 0; i < 6; i += 1) {
@@ -64,7 +66,7 @@ describe('GLAM SORT! Block-Blast Endless Engine', () => {
 
 describe('GLAM SORT! Scarcity Revive', () => {
   it('allows one rewarded revive per run then ends the run on second full tray', () => {
-    let g: GameState = initGame({ ...defaultSave(), bestScore: 1500 });
+    let g: GameState = step(initGame({ ...defaultSave(), bestScore: 1500 }), { type: 'play' }).state;
     for (let k = 0; k < 28 && g.spec.wave < 4; k += 1) {
       g = step(g, { type: 'booster', id: 'magnet', free: true }).state;
     }

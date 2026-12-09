@@ -56,9 +56,9 @@ export type SaveState = {
 };
 
 export type Modal =
+  | { readonly kind: 'title' }
   | { readonly kind: 'none' }
   | { readonly kind: 'pause' }
-  | { readonly kind: 'themes' }
   | { readonly kind: 'revive'; readonly toBest: number; readonly beatingBest: boolean }
   | { readonly kind: 'gameover'; readonly isNewBest: boolean; readonly toBest: number };
 
@@ -112,12 +112,13 @@ export type GameState = {
 
 export type Action =
   | { readonly type: 'tick'; readonly dt: number }
+  | { readonly type: 'play' }
   | { readonly type: 'pick'; readonly cellId: number }
   | { readonly type: 'booster'; readonly id: BoosterId; readonly free?: boolean }
   | { readonly type: 'revive' }
   | { readonly type: 'giveUp' }
   | { readonly type: 'restart' }
-  | { readonly type: 'openModal'; readonly kind: 'none' | 'pause' | 'themes' }
+  | { readonly type: 'openModal'; readonly kind: 'none' | 'pause' }
   | { readonly type: 'selectTheme'; readonly id: ThemeId }
   | { readonly type: 'mute' }
   | { readonly type: 'ad'; readonly playing: boolean };

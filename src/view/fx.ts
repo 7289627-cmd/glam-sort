@@ -1,16 +1,6 @@
 import { ITEM_POOL } from '../core/levels';
 import type { FxEvent } from '../core/types';
-import {
-  addRing,
-  addTrailGlint,
-  clearBanners,
-  drawBanners,
-  drawGlints,
-  drawPetals,
-  drawRings,
-  seedPetals,
-  setBanner,
-} from './ambient';
+import * as amb from './ambient';
 
 type Flyer = {
   img: HTMLImageElement;
@@ -69,7 +59,7 @@ export function mountFxCanvas(host: HTMLElement): void {
     cvs.width = Math.round(vw * dpr);
     cvs.height = Math.round(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    seedPetals(vw, vh);
+    amb.seedPetals(vw, vh);
   };
   fit();
   window.addEventListener('resize', fit);
@@ -114,10 +104,10 @@ function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
   const mid = centerOf(`[data-tray="${ev.slots[1] ?? 1}"]`) ?? [vw / 2, vh * 0.78];
   spawnSlams(ev.slots, ev.item, mid);
   const col = ev.combo >= 2 ? '#ffd166' : '#ff5e96';
-  addRing(mid[0], mid[1], ev.combo >= 2 ? 150 : 105, col);
+  amb.addRing(mid[0], mid[1], ev.combo >= 2 ? 150 : 105, col);
   burstAt(mid[0], mid[1], ev.combo >= 2 ? 30 : 20, ev.combo >= 2 ? 320 : 235);
   const text = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'NICE!';
-  setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.92, col, big: ev.combo >= 2 });
+  amb.setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.92, col, big: ev.combo >= 2 });
 }
 
 const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>> = {
@@ -135,9 +125,9 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
     if (ev.kind !== 'cellClear') return;
     const from = centerOf(`[data-cell-box="${ev.cellId}"]`);
     if (!from) return;
-    addRing(from[0], from[1], 105, '#ffd166');
+    amb.addRing(from[0], from[1], 105, '#ffd166');
     burstAt(from[0], from[1], 14, 185);
-    setBanner(
+    amb.setBanner(
       { text: 'CLEAR!', sub: '+50', x: from[0], y: from[1], t: 0, dur: 0.8, col: '#ffe066', big: false },
       false,
     );
@@ -145,9 +135,9 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
   milestone: (ev) => {
     if (ev.kind !== 'milestone') return;
     const pt = centerOf('[data-run-bar]') ?? [vw / 2, vh * 0.16];
-    addRing(pt[0], pt[1], 130, '#ffd166');
+    amb.addRing(pt[0], pt[1], 130, '#ffd166');
     burstAt(pt[0], pt[1], 24, 260);
-    setBanner({
+    amb.setBanner({
       text: `${ev.tier} TIER!`,
       sub: `+1 ${ev.booster.toUpperCase()}`,
       x: vw / 2,
@@ -161,7 +151,7 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
   newBest: () => {
     burstAt(vw * 0.3, vh * 0.25, 28, 320);
     burstAt(vw * 0.7, vh * 0.25, 28, 320);
-    setBanner({
+    amb.setBanner({
       text: 'NEW BEST!',
       sub: 'KEEP GOING!',
       x: vw / 2,
@@ -176,7 +166,7 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
     if (ev.kind !== 'waveClear') return;
     burstAt(vw * 0.28, vh * 0.42, 26, 310);
     burstAt(vw * 0.72, vh * 0.42, 26, 310);
-    setBanner({
+    amb.setBanner({
       text: `WAVE ${ev.wave} CLEAR!`,
       sub: `+${ev.pts}`,
       x: vw / 2,
@@ -190,9 +180,18 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
   fail: () => {
     flyers = [];
     slams = [];
-    clearBanners();
+    amb.clearBanners();
   },
 };
+
+export function emitCellSparkle(cellId: number): void {
+  const pt = centerOf(`[data-cell="${cellId}"]`);
+  if (!pt) return;
+  for (let i = 0; i < 6; i += 1) {
+    const a = (Math.PI * 2 * i) / 6;
+    amb.addTrailGlint(pt[0] + Math.cos(a) * 24, pt[1] + Math.sin(a) * 24);
+  }
+}
 
 export function emitFx(events: readonly FxEvent[]): void {
   for (const ev of events) FX_EMIT[ev.kind]?.(ev);
@@ -206,7 +205,7 @@ function drawFlyersAndSlams(c: CanvasRenderingContext2D, dt: number): void {
     const x = f.x0 + (f.x1 - f.x0) * e;
     const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 70;
     const sz = f.sz * (1 + Math.sin(u * Math.PI) * 0.26);
-    addTrailGlint(x, y);
+    amb.addTrailGlint(x, y);
     if (f.img.naturalWidth > 0) c.drawImage(f.img, x - sz / 2, y - sz / 2, sz, sz);
   }
   slams = slams.filter((s) => (s.t += dt) < s.dur);
@@ -239,10 +238,10 @@ function drawSparks(c: CanvasRenderingContext2D, dt: number): void {
 export function tickFx(dt: number): void {
   if (!ctx) return;
   ctx.clearRect(0, 0, vw, vh);
-  drawPetals(ctx, dt, vw, vh);
-  drawRings(ctx, dt);
+  amb.drawPetals(ctx, dt, vw, vh);
+  amb.drawRings(ctx, dt);
   drawFlyersAndSlams(ctx, dt);
-  drawGlints(ctx, dt);
+  amb.drawGlints(ctx, dt);
   drawSparks(ctx, dt);
-  drawBanners(ctx, dt);
+  amb.drawBanners(ctx, dt);
 }

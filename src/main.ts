@@ -12,7 +12,7 @@ import {
   setLive,
   writeData,
 } from './platform/sdk';
-import { emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
+import { emitCellSparkle, emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
 import {
   playFxSound,
   playUiClick,
@@ -28,7 +28,10 @@ import { patchLiveHud, renderApp } from './view/ui';
 let state: GameState = initGame(loadSave(readData));
 let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
+let lastWaveSig = '';
 let shownScore = 0;
+let spinTimer = 1.6;
+let spinCursor = 0;
 
 function renderKey(s: GameState): string {
   return JSON.stringify([
@@ -56,12 +59,31 @@ function pulseClass(sel: string, cls: string, ms: number): void {
   window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
+function triggerPassiveSpin(): void {
+  if (!uiRoot || !isActivePlay(state)) return;
+  const activeCells = state.cells.filter((c) => c.stack.length > 0);
+  if (activeCells.length === 0) return;
+  spinCursor = (spinCursor + 5) % activeCells.length;
+  const chosen = activeCells[spinCursor];
+  if (!chosen) return;
+  const btn = uiRoot.querySelector(`[data-cell="${chosen.id}"]`);
+  if (!(btn instanceof HTMLElement) || btn.classList.contains('guide') || btn.classList.contains('pair-glow')) return;
+  btn.classList.remove('ambient-spin');
+  btn.getBoundingClientRect();
+  btn.classList.add('ambient-spin');
+  emitCellSparkle(chosen.id);
+  window.setTimeout(() => btn.classList.remove('ambient-spin'), 920);
+}
+
 function paint(): void {
   if (!uiRoot) return;
   const k = renderKey(state);
   if (k !== lastRender) {
     lastRender = k;
-    uiRoot.innerHTML = renderApp(state, canRewarded(), shownScore);
+    const waveSig = state.modal.kind === 'title' ? 'title' : `${state.spec.wave}:${state.save.runs}`;
+    const deal = state.modal.kind === 'none' && waveSig !== lastWaveSig;
+    if (state.modal.kind !== 'title') lastWaveSig = waveSig;
+    uiRoot.innerHTML = renderApp(state, canRewarded(), shownScore, deal);
   } else {
     patchLiveHud(uiRoot, state, shownScore);
   }
@@ -119,6 +141,7 @@ function triggerBooster(arg: string): void {
 }
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
+  play: () => dispatch({ type: 'play' }),
   pick: (el) => dispatch({ type: 'pick', cellId: Number(el.dataset['cell'] ?? 0) }),
   booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
   reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
@@ -127,7 +150,6 @@ const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
   restart: () => dispatch({ type: 'restart' }),
   pause: () => dispatch({ type: 'openModal', kind: 'pause' }),
   resume: () => dispatch({ type: 'openModal', kind: 'none' }),
-  openThemes: () => dispatch({ type: 'openModal', kind: 'themes' }),
   selectTheme: (el) => {
     const id = asTheme(el.dataset['arg'] ?? '');
     if (id !== null) dispatch({ type: 'selectTheme', id });
@@ -152,6 +174,13 @@ function startLoop(): void {
     if (dt > 0) {
       if (shownScore < state.score) {
         shownScore = Math.min(state.score, shownScore + Math.max(120, (state.score - shownScore) * 8) * dt);
+      }
+      if (isActivePlay(state)) {
+        spinTimer -= dt;
+        if (spinTimer <= 0) {
+          spinTimer = 2.3;
+          triggerPassiveSpin();
+        }
       }
       dispatch({ type: 'tick', dt });
       tickFx(dt);

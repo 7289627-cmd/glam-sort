@@ -29,17 +29,20 @@ async function triggerPinchRevive(page: Page): Promise<void> {
   });
 }
 
-test('Block-Blast Endless Flow: instant board -> growing bar -> Big 4x4 Wave 2 -> Near-Miss Revive', async ({
-  page,
-}) => {
+test('Block-Blast Start -> Wave 1 -> Big 4x4 Wave 2 -> Settings/Themes -> Near-Miss Revive', async ({ page }) => {
   const errs: string[] = [];
   page.on('pageerror', (e) => errs.push(e.message));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?qa=1');
-  await expect(page.locator('.cabinet.grid-3 .cell')).toHaveCount(9);
-  await expect(page.locator('[data-run-bar]')).toBeVisible();
+
+  await expect(page.locator('.title-screen')).toBeVisible();
   await assertAllImagesLoaded(page);
-  await page.screenshot({ path: 'qa-artifacts/v4-01-wave1-desktop.png' });
+  await page.screenshot({ path: 'qa-artifacts/v5-00-title.png' });
+
+  await page.locator('[data-act="play"]').click();
+  await expect(page.locator('.cabinet.grid-3 .cell')).toHaveCount(9);
+  await page.waitForTimeout(420);
+  await page.screenshot({ path: 'qa-artifacts/v5-01-wave1.png' });
 
   for (let i = 0; i < 3; i += 1) await page.locator('.item-btn.guide').first().click();
   for (let k = 0; k < 5; k += 1) {
@@ -47,27 +50,26 @@ test('Block-Blast Endless Flow: instant board -> growing bar -> Big 4x4 Wave 2 -
     await page.waitForTimeout(20);
   }
   await expect(page.locator('.cabinet.grid-4 .cell')).toHaveCount(16);
-  await expect(page.locator('[data-run-bar]')).toContainText('WAVE 2');
-  await page.waitForTimeout(320);
+  await page.waitForTimeout(450);
   await assertAllImagesLoaded(page);
-  await page.screenshot({ path: 'qa-artifacts/v4-02-wave2-4x4.png' });
+  await page.screenshot({ path: 'qa-artifacts/v5-02-wave2-4x4.png' });
 
-  await page.locator('[data-act="openThemes"]').click();
+  await page.locator('[data-act="pause"]').click();
   await expect(page.locator('.theme-grid .theme-tile')).toHaveCount(6);
-  await page.waitForTimeout(260);
-  await page.screenshot({ path: 'qa-artifacts/v4-02b-themes.png' });
+  await page.waitForTimeout(220);
+  await page.screenshot({ path: 'qa-artifacts/v5-03-settings.png' });
   await page.locator('[data-act="resume"]').click();
 
   await triggerPinchRevive(page);
   await expect(page.locator('.pill-tag.warn')).toHaveText('TRAY FULL');
-  await page.waitForTimeout(260);
-  await page.screenshot({ path: 'qa-artifacts/v4-03-revive-modal.png' });
+  await page.waitForTimeout(240);
+  await page.screenshot({ path: 'qa-artifacts/v5-04-revive.png' });
   await page.locator('[data-act="reviveFree"], [data-act="reviveAd"]').first().click();
   await expect(page.locator('.modal-backdrop')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
-test('multi-viewport phone + split fit sweep: HUD + Growing Bar + Big 4x4 Board + Tactile Dock', async ({ page }) => {
+test('multi-viewport phone + split fit sweep: Title + Big 4x4 Board + Studio Boosters', async ({ page }) => {
   for (const [name, w, h] of [
     ['phone-390x844', 390, 844],
     ['se-375x667', 375, 667],
@@ -75,15 +77,17 @@ test('multi-viewport phone + split fit sweep: HUD + Growing Bar + Big 4x4 Board 
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/?qa=1');
+    if (name === 'phone-390x844') await page.screenshot({ path: 'qa-artifacts/v5-title-phone-390x844.png' });
+    await page.locator('[data-act="play"]').click();
     await page.evaluate(() => {
       const qa = window.__QA__;
       if (!qa) return;
       while (qa.state().spec.wave < 2) qa.dispatch({ type: 'booster', id: 'magnet', free: true });
     });
     await expect(page.locator('.cabinet.grid-4 .cell')).toHaveCount(16);
-    await page.waitForTimeout(320);
+    await page.waitForTimeout(450);
     await assertAllImagesLoaded(page);
-    await page.screenshot({ path: `qa-artifacts/v4-fit-${name}.png` });
+    await page.screenshot({ path: `qa-artifacts/v5-fit-${name}.png` });
     const dock = await page.locator('.dock').boundingBox();
     expect(dock, `${name} dock`).not.toBeNull();
     if (dock) expect(dock.y + dock.height, `${name} fits cleanly`).toBeLessThanOrEqual(h + 2);

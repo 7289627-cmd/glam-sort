@@ -39,7 +39,10 @@ function loadWave(save: SaveState, wave: number, runSeed: number): GameState {
   };
 }
 
-export const initGame = (save: SaveState, runSeed = 104729): GameState => loadWave(save, 1, runSeed);
+export const initGame = (save: SaveState, runSeed = 104729): GameState => ({
+  ...loadWave(save, 1, runSeed),
+  modal: { kind: 'title' },
+});
 export const isActivePlay = (s: GameState): boolean => s.modal.kind === 'none' && !s.adPlaying;
 
 function applyScoreRewards(s: GameState, score: number, fx: FxEvent[]): GameState {
@@ -181,6 +184,7 @@ function handleTick(s: GameState, dt: number): StepResult {
 
 const HANDLERS: Readonly<Record<Action['type'], (s: GameState, a: Action) => StepResult>> = {
   tick: (s, a) => (a.type === 'tick' ? handleTick(s, a.dt) : stay(s)),
+  play: (s) => stay({ ...s, modal: { kind: 'none' }, idleSec: 0 }),
   pick: (s, a) => (a.type === 'pick' ? handlePick(s, a.cellId) : stay(s)),
   booster: (s, a) => (a.type === 'booster' ? handleBooster(s, a.id, a.free === true) : stay(s)),
   revive: (s) => handleRevive(s),

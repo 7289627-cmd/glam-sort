@@ -29,7 +29,7 @@ function idleHintKind(s: GameState, guide: boolean): ItemKind | null {
   return inTray ? inTray.kind : firstDupKind(frontKinds);
 }
 
-type CellCtx = Readonly<{ guide: boolean; pairs: ReadonlySet<ItemKind>; idle: ItemKind | null }>;
+type CellCtx = Readonly<{ guide: boolean; pairs: ReadonlySet<ItemKind>; idle: ItemKind | null; deal: boolean }>;
 
 function cellAccent(c: Cell, kind: ItemKind, x: CellCtx): readonly [string, string] {
   if (x.guide && c.id < 3 && kind === 'latte') return [' guide', '<span class="tap-tag">TAP</span>'];
@@ -44,8 +44,9 @@ function renderCell(c: Cell, x: CellCtx): string {
   const peek = next ? `<img class="peek-one" src="./items/${next.kind}.webp" alt="" draggable="false" />` : '';
   const depth = c.stack.length > 1 ? `<i class="depth-badge">+${c.stack.length - 1}</i>` : '';
   const [accent, tag] = cellAccent(c, top.kind, x);
-  const delay = (c.id * 0.27).toFixed(2);
-  return `<div class="cell" data-cell-box="${c.id}">${depth}${peek}<button class="slot item-btn${accent}" style="--d:${delay}s" data-act="pick" data-cell="${c.id}" aria-label="${top.kind}">${tag}<img src="./items/${top.kind}.webp" alt="${top.kind}" draggable="false" /></button><div class="shelf-lip"></div></div>`;
+  const delay = (c.id * 0.29).toFixed(2);
+  const dealCls = x.deal ? ' deal' : '';
+  return `<div class="cell" data-cell-box="${c.id}">${depth}${peek}<button class="slot item-btn${accent}${dealCls}" style="--d:${delay}s;--i:${c.id}" data-act="pick" data-cell="${c.id}" aria-label="${top.kind}">${tag}<img src="./items/${top.kind}.webp" alt="${top.kind}" draggable="false" /></button><div class="shelf-lip"></div></div>`;
 }
 
 function renderTray(s: GameState, pairs: ReadonlySet<ItemKind>): string {
@@ -72,7 +73,7 @@ function renderBoosters(s: GameState, canAd: boolean): string {
   return `<div class="booster-bar">${list
     .map(([id, label, tone, ic]) => {
       const n = s.charges[id];
-      return `<button class="b-btn ${tone}${n === 0 && canAd ? ' ad-ready' : ''}" data-act="booster" data-arg="${id}">${ic}<span class="b-lbl">${label}</span>${boosterBadge(n, canAd)}</button>`;
+      return `<button class="b-btn ${tone}${n === 0 && canAd ? ' ad-ready' : ''}" data-act="booster" data-arg="${id}"><span class="b-ic-wrap">${ic}</span><span class="b-lbl">${label}</span>${boosterBadge(n, canAd)}</button>`;
     })
     .join('')}</div>`;
 }
@@ -97,9 +98,36 @@ function renderRunBar(s: GameState, shownScore: number): string {
   </div>`;
 }
 
+function renderTitle(s: GameState): string {
+  const best =
+    s.save.bestScore > 0
+      ? `<div class="title-best">${ICON.crown}<span>${s.save.bestScore.toLocaleString()}</span></div>`
+      : '';
+  return `<div class="title-screen">
+    <h1 class="sr-only">GLAM SORT!</h1>
+    <div class="title-top">
+      <button class="icon-btn" data-act="mute" aria-label="Sound">${s.save.muted ? ICON.mute : ICON.vol}</button>
+    </div>
+    <div class="title-hero">
+      <img class="title-logo" src="./ui/logo.webp" alt="GLAM SORT!" draggable="false" />
+      <div class="title-props" aria-hidden="true">
+        <img class="t-prop p1" src="./items/perfume.webp" alt="" draggable="false" />
+        <img class="t-prop p2" src="./items/crown.webp" alt="" draggable="false" />
+        <img class="t-prop p3" src="./items/handbag.webp" alt="" draggable="false" />
+      </div>
+      ${best}
+    </div>
+    <div class="title-cta-wrap">
+      <button class="cta-btn green play-hero" data-act="play">${ICON.play} PLAY</button>
+    </div>
+  </div>`;
+}
+
 export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number): void {
   const sc = root.querySelector('[data-score]');
   if (sc) sc.textContent = Math.round(shownScore).toLocaleString();
+  const bs = root.querySelector('[data-best]');
+  if (bs) bs.textContent = Math.max(s.save.bestScore, Math.round(shownScore)).toLocaleString();
   const fill = root.querySelector('[data-run-fill]');
   if (fill instanceof HTMLElement) {
     const bar = runBarProgress(Math.round(shownScore), s.tierIndex, s.runBestStart);
@@ -112,21 +140,21 @@ export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number
   }
 }
 
-export function renderApp(s: GameState, canAd: boolean, shownScore: number): string {
+export function renderApp(s: GameState, canAd: boolean, shownScore: number, deal: boolean): string {
+  if (s.modal.kind === 'title') return renderTitle(s);
   const guide = s.spec.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
   const hot = s.combo >= 3;
   const pairs = pairKindsOf(s);
-  const ctx: CellCtx = { guide, pairs, idle: idleHintKind(s, guide) };
+  const ctx: CellCtx = { guide, pairs, idle: idleHintKind(s, guide), deal };
   const bestShown = Math.max(s.save.bestScore, Math.round(shownScore));
-  return `<div class="shell theme-${s.save.theme}${hot ? ' fever' : ''}">
+  return `<div class="shell theme-${s.save.theme}${hot ? ' fever' : ''}${deal ? ' intro' : ''}">
     <h1 class="sr-only">GLAM SORT!</h1>
     <header class="hud-top">
-      <div class="best-pill" title="Best Score">${ICON.crown}<span>${bestShown.toLocaleString()}</span></div>
+      <div class="best-readout" title="Best Score">${ICON.crown}<span data-best>${bestShown.toLocaleString()}</span></div>
       <div class="score-hero"><b data-score>${Math.round(shownScore).toLocaleString()}</b></div>
       <div class="hud-right">
-        <button class="icon-btn" data-act="openThemes" aria-label="Themes">${ICON.palette}</button>
         <button class="icon-btn" data-act="mute" aria-label="Sound">${s.save.muted ? ICON.mute : ICON.vol}</button>
-        <button class="icon-btn" data-act="pause" aria-label="Pause">${ICON.pause}</button>
+        <button class="icon-btn" data-act="pause" aria-label="Settings">${ICON.gear}</button>
       </div>
     </header>
     ${renderRunBar(s, shownScore)}
