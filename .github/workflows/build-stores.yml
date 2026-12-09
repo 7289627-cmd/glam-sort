@@ -46,24 +46,29 @@ jobs:
           VITE_ADMOB_REWARDED_ANDROID: ${{ secrets.VITE_ADMOB_REWARDED_ANDROID || 'ca-app-pub-7995698985657421/8002675028' }}
         run: npm run build:mobile && npx cap sync android
       - name: Inject production Android AdMob App ID (if secret provided)
-        if: ${{ secrets.ADMOB_ANDROID_APP_ID != '' }}
         env:
           APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
         run: |
-          sed -i "s|ca-app-pub-3940256099942544~3347511713|${APP_ID}|g" android/app/src/main/res/values/strings.xml
+          if [ -n "$APP_ID" ]; then
+            sed -i "s|ca-app-pub-[0-9~]*|${APP_ID}|g" android/app/src/main/res/values/strings.xml
+          fi
       - name: Decode Android upload keystore (if secret provided)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: echo "$KS_B64" | base64 --decode > android/release.keystore
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 --decode > android/release.keystore
+          fi
       - name: Build Android App Bundle (.aab)
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'release.keystore' || '' }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: chmod +x gradlew && ./gradlew bundleRelease
+        run: |
+          if [ -n "$KS_B64" ]; then export ANDROID_KEYSTORE_PATH="release.keystore"; fi
+          chmod +x gradlew && ./gradlew bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: glam-sort-android-aab
@@ -85,11 +90,12 @@ jobs:
           VITE_ADMOB_REWARDED_IOS: ${{ secrets.VITE_ADMOB_REWARDED_IOS || 'ca-app-pub-7995698985657421/6400276751' }}
         run: npm run build:mobile && npx cap sync ios
       - name: Inject production iOS AdMob App ID (if secret provided)
-        if: ${{ secrets.ADMOB_IOS_APP_ID != '' }}
         env:
           APP_ID: ${{ secrets.ADMOB_IOS_APP_ID }}
         run: |
-          /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $APP_ID" ios/App/App/Info.plist
+          if [ -n "$APP_ID" ]; then
+            /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $APP_ID" ios/App/App/Info.plist
+          fi
       - name: Archive iOS app (unsigned check unless Apple signing secrets configured)
         working-directory: ios/App
         run: |
