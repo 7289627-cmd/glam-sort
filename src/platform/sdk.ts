@@ -76,9 +76,11 @@ export function happytime(): void {
 export function setLive(next: boolean): void {
   if (next === live) return;
   live = next;
-  const g = sdk?.game;
-  if (g) (next ? g.gameplayStart : g.gameplayStop)?.();
   log.push(next ? 'gameplayStart' : 'gameplayStop');
+  const g = sdk?.game;
+  if (!g) return;
+  if (next) g.gameplayStart?.();
+  else g.gameplayStop?.();
 }
 
 export function readData(k: string): string | null {
@@ -104,8 +106,8 @@ export function requestAd(kind: AdKind, onState: (playing: boolean) => void): Pr
     log.push(`ad:${kind}:mobile`);
     return mobileMod.showMobileAd(kind, onState);
   }
-  const fn = sdk?.ad?.requestAd;
-  if (!fn) {
+  const ad = sdk?.ad;
+  if (!ad?.requestAd) {
     log.push(`ad:${kind}:sim`);
     return Promise.resolve('finished');
   }
@@ -115,6 +117,10 @@ export function requestAd(kind: AdKind, onState: (playing: boolean) => void): Pr
       onState(false);
       res(o);
     };
-    fn(kind, { adStarted: () => onState(true), adFinished: () => end('finished'), adError: () => end('error') });
+    ad.requestAd(kind, {
+      adStarted: () => onState(true),
+      adFinished: () => end('finished'),
+      adError: () => end('error'),
+    });
   });
 }
