@@ -94,6 +94,8 @@ export default defineConfig(
   {
     ignores: [
       'dist*/**',
+      'android/**',
+      'ios/**',
       'coverage/**',
       'qa-artifacts/**',
       'playwright-report/**',

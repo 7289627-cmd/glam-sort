@@ -2,7 +2,12 @@ import type { CgSdk } from '../env';
 
 export type AdKind = 'midgame' | 'rewarded';
 export type AdOutcome = 'finished' | 'error' | 'disabled';
+type MobileAdsApi = Readonly<{
+  initMobileAds: () => Promise<void>;
+  showMobileAd: (kind: AdKind, onState: (playing: boolean) => void) => Promise<AdOutcome>;
+}>;
 let sdk: CgSdk | null = null;
+let mobileMod: MobileAdsApi | null = null;
 let [adblock, live] = [false, false];
 const log: string[] = [];
 const adsOn = (): boolean => import.meta.env.VITE_ADS !== 'off';
@@ -21,12 +26,14 @@ function wireSdk(raw: CgSdk, onMute: (m: boolean) => void, onAuth: () => void): 
 const checkAdblock = (raw: CgSdk): Promise<boolean> =>
   raw.ad?.hasAdblock ? raw.ad.hasAdblock().catch(() => false) : Promise.resolve(false);
 
-export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
-  const raw = window.CrazyGames?.SDK;
-  if (!raw || raw.environment === 'disabled') {
-    log.push('standalone');
-    return;
-  }
+async function initMobile(): Promise<void> {
+  const mod: MobileAdsApi = await import('./mobile-ads');
+  mobileMod = mod;
+  await mod.initMobileAds();
+  log.push('mobile:init');
+}
+
+async function initCrazyGames(raw: CgSdk, onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
   try {
     await Promise.race([
       raw.init ? raw.init() : Promise.resolve(),
@@ -41,6 +48,19 @@ export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void):
     sdk = null;
     log.push('standalone');
   }
+}
+
+export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
+  if (import.meta.env.VITE_PORTAL === 'mobile') {
+    await initMobile();
+    return;
+  }
+  const raw = window.CrazyGames?.SDK;
+  if (!raw || raw.environment === 'disabled') {
+    log.push('standalone');
+    return;
+  }
+  await initCrazyGames(raw, onMute, onAuth);
 }
 
 export function loadingStop(): void {
@@ -80,6 +100,10 @@ export function writeData(k: string, v: string): void {
 
 export function requestAd(kind: AdKind, onState: (playing: boolean) => void): Promise<AdOutcome> {
   if (!adsOn() || (kind === 'rewarded' && adblock)) return Promise.resolve('disabled');
+  if (mobileMod) {
+    log.push(`ad:${kind}:mobile`);
+    return mobileMod.showMobileAd(kind, onState);
+  }
   const fn = sdk?.ad?.requestAd;
   if (!fn) {
     log.push(`ad:${kind}:sim`);

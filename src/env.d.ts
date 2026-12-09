@@ -36,6 +36,11 @@ declare global {
     readonly VITE_ADS: string;
     readonly VITE_QA: string;
     readonly VITE_BANNERS: string;
+    readonly VITE_ADMOB_TESTING?: string;
+    readonly VITE_ADMOB_INTERSTITIAL_ANDROID?: string;
+    readonly VITE_ADMOB_REWARDED_ANDROID?: string;
+    readonly VITE_ADMOB_INTERSTITIAL_IOS?: string;
+    readonly VITE_ADMOB_REWARDED_IOS?: string;
   }
   interface Window {
     CrazyGames?: Readonly<{ SDK?: CgSdk }>;

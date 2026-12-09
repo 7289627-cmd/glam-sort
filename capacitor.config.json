@@ -1,0 +1,15 @@
+{
+  "appId": "com.glamsort.game",
+  "appName": "GLAM SORT!",
+  "webDir": "dist-mobile",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#230c32"
+  },
+  "android": {
+    "backgroundColor": "#230c32"
+  }
+}

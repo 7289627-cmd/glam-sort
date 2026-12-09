@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GLAM SORT!</string>
+    <string name="title_activity_main">GLAM SORT!</string>
+    <string name="package_name">com.glamsort.game</string>
+    <string name="custom_url_scheme">com.glamsort.game</string>
+    <!-- Replace with your real AdMob Android App ID before Google Play production release -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

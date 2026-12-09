@@ -14,6 +14,10 @@
     "build:cg": "npx tsc --noEmit && vite build --mode crazygames --outDir dist-crazygames",
     "build:cg-basic": "npx tsc --noEmit && vite build --mode crazygames-basic --outDir dist-crazygames-basic",
     "build:itch": "npx tsc --noEmit && vite build --mode standalone --outDir dist-itch",
+    "build:mobile": "npx tsc --noEmit && vite build --mode mobile --outDir dist-mobile",
+    "cap:sync": "npm run build:mobile && npx cap sync",
+    "cap:android": "npm run cap:sync && npx cap open android",
+    "cap:ios": "npm run cap:sync && npx cap open ios",
     "build:qa": "npx tsc --noEmit && vite build --mode qa --outDir dist-qa",
     "preview": "vite preview",
     "env:check": "node scripts/env-check.mjs",
@@ -31,10 +35,15 @@
     "package": "node scripts/package.mjs"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^9.0.0",
+    "@capacitor/core": "^9.1.1",
     "@fontsource/playfair-display": "^5.2.5",
     "@fontsource/special-elite": "^5.2.5"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
     "@eslint/js": "^9.22.0",
     "@huggingface/transformers": "^3.5.0",
     "@playwright/test": "^1.51.1",

@@ -1,4 +1,6 @@
 dist*
+android
+ios
 public
 art-src
 docs
