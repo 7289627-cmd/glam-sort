@@ -101,19 +101,18 @@ function spawnShelfGlint(): void {
 
 export function drawPetals(c: CanvasRenderingContext2D, dt: number, vw: number, vh: number): void {
   for (const p of petals) {
-    p.ph += dt * 1.4;
-    p.x += (p.vx + Math.sin(p.ph) * 14) * dt;
-    p.y += p.vy * dt;
-    p.rot += p.vr * dt;
-    if (p.y > vh + 20) [p.x, p.y] = [Math.random() * vw, -16];
+    p.ph += dt * 1.1;
+    p.x += (p.vx * 0.65 + Math.sin(p.ph) * 10) * dt;
+    p.y -= p.vy * 0.55 * dt;
+    if (p.y < -20) [p.x, p.y] = [Math.random() * vw, vh + 16];
     if (p.x > vw + 20) p.x = -16;
+    const pulse = 0.22 + 0.34 * (0.5 + 0.5 * Math.sin(p.ph * 1.4));
+    const r = p.sz * 0.9;
     c.save();
-    c.globalAlpha = 0.55;
-    c.translate(p.x, p.y);
-    c.rotate(p.rot);
-    c.fillStyle = p.sz > 8 ? '#ffb3d9' : '#fff0c2';
+    c.globalAlpha = pulse;
+    c.fillStyle = p.sz > 8 ? '#ffe8a8' : '#fff8e2';
     c.beginPath();
-    c.ellipse(0, 0, p.sz, p.sz * 0.55, 0, 0, Math.PI * 2);
+    c.arc(p.x, p.y, r, 0, Math.PI * 2);
     c.fill();
     c.restore();
   }
