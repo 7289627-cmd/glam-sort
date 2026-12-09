@@ -75,7 +75,7 @@ jobs:
           path: android/app/build/outputs/bundle/release/*.aab
 
   ios-build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
