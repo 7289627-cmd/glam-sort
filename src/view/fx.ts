@@ -42,6 +42,7 @@ export function preloadItems(): void {
   for (const k of ITEM_POOL) {
     const im = new Image();
     im.src = `./items/${k}.webp`;
+    if (typeof im.decode === 'function') void im.decode().catch(() => undefined);
     imgs.set(k, im);
   }
 }

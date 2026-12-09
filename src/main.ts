@@ -23,14 +23,14 @@ import {
   setUserMuted,
   unlockAudio,
 } from './view/sound';
-import { patchLiveHud, renderApp } from './view/ui';
+import { patchLiveHud, syncApp } from './view/ui';
 
 let state: GameState = initGame(loadSave(readData));
 let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
 let lastWaveSig = '';
 let shownScore = 0;
-let spinTimer = 1.6;
+let spinTimer = 1.8;
 let spinCursor = 0;
 
 function renderKey(s: GameState): string {
@@ -83,7 +83,7 @@ function paint(): void {
     const waveSig = state.modal.kind === 'title' ? 'title' : `${state.spec.wave}:${state.save.runs}`;
     const deal = state.modal.kind === 'none' && waveSig !== lastWaveSig;
     if (state.modal.kind !== 'title') lastWaveSig = waveSig;
-    uiRoot.innerHTML = renderApp(state, canRewarded(), shownScore, deal);
+    syncApp(uiRoot, state, { canAd: canRewarded(), shownScore, deal });
   } else {
     patchLiveHud(uiRoot, state, shownScore);
   }
@@ -94,8 +94,8 @@ function handleFx(fx: readonly FxEvent[]): void {
   for (const ev of fx) {
     playFxSound(ev);
     if (ev.kind === 'pop') {
-      pulseClass('.cabinet', ev.combo >= 3 ? 'shake-big' : 'shake', 260);
-      pulseClass('.score-hero', 'bump', 240);
+      pulseClass('.cabinet', ev.combo >= 3 ? 'shake-big' : 'shake', 240);
+      pulseClass('.score-hero', 'bump', 220);
     } else if (ev.kind === 'waveClear' || ev.kind === 'newBest') {
       happytime();
     }
@@ -142,7 +142,6 @@ function triggerBooster(arg: string): void {
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
   play: () => dispatch({ type: 'play' }),
-  pick: (el) => dispatch({ type: 'pick', cellId: Number(el.dataset['cell'] ?? 0) }),
   booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
   reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
   reviveFree: () => dispatch({ type: 'revive' }),
@@ -157,12 +156,22 @@ const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
   mute: () => dispatch({ type: 'mute' }),
 };
 
+function onPointerDown(e: PointerEvent): void {
+  unlockAudio();
+  if (!e.isPrimary || e.button !== 0) return;
+  const el = e.target instanceof Element ? e.target.closest('[data-act="pick"]') : null;
+  if (!(el instanceof HTMLElement)) return;
+  e.preventDefault();
+  dispatch({ type: 'pick', cellId: Number(el.dataset['cell'] ?? 0) });
+}
+
 function onUiClick(e: Event): void {
   const el = e.target instanceof Element ? e.target.closest('[data-act]') : null;
   if (!(el instanceof HTMLElement)) return;
-  unlockAudio();
   const act = el.dataset['act'] ?? '';
-  if (act !== 'pick' && act !== 'booster') playUiClick();
+  if (act === 'pick') return;
+  unlockAudio();
+  if (act !== 'booster') playUiClick();
   UI_ACT[act]?.(el);
 }
 
@@ -178,7 +187,7 @@ function startLoop(): void {
       if (isActivePlay(state)) {
         spinTimer -= dt;
         if (spinTimer <= 0) {
-          spinTimer = 2.3;
+          spinTimer = 2.4;
           triggerPassiveSpin();
         }
       }
@@ -200,7 +209,7 @@ async function boot(): Promise<void> {
   mountFxCanvas(app);
   preloadItems();
   preloadAudio();
-  uiRoot.addEventListener('pointerdown', () => unlockAudio(), { passive: true });
+  uiRoot.addEventListener('pointerdown', onPointerDown);
   uiRoot.addEventListener('click', onUiClick);
   document.addEventListener('visibilitychange', () => setBgmActive(isActivePlay(state) && !document.hidden));
   window.addEventListener('keydown', (e) => {

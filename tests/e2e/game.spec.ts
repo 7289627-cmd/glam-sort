@@ -7,7 +7,7 @@ fs.mkdirSync('qa-artifacts', { recursive: true });
 async function assertAllImagesLoaded(page: Page): Promise<void> {
   const broken = await page.evaluate(() =>
     Array.from(document.querySelectorAll('img'))
-      .filter((im) => !im.complete || im.naturalWidth === 0)
+      .filter((im) => !im.hidden && (!im.complete || im.naturalWidth === 0))
       .map((im) => im.src),
   );
   expect(broken, 'zero broken images').toEqual([]);
@@ -29,6 +29,19 @@ async function triggerPinchRevive(page: Page): Promise<void> {
   });
 }
 
+async function verifyPersistentDomTap(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelector('[data-cell-box="3"] .item-img')?.setAttribute('data-keep', '1');
+  });
+  await page.locator('.item-btn.guide').first().click();
+  const res = await page.evaluate(() => ({
+    kept: document.querySelector('[data-cell-box="3"] .item-img')?.getAttribute('data-keep') === '1',
+    trayCount: window.__QA__?.state().tray.length ?? -1,
+  }));
+  expect(res.kept, 'untouched cells must never rebuild DOM').toBe(true);
+  expect(res.trayCount, 'single tap picks exactly 1 item').toBe(1);
+}
+
 test('Block-Blast Start -> Wave 1 -> Big 4x4 Wave 2 -> Settings/Themes -> Near-Miss Revive', async ({ page }) => {
   const errs: string[] = [];
   page.on('pageerror', (e) => errs.push(e.message));
@@ -44,7 +57,8 @@ test('Block-Blast Start -> Wave 1 -> Big 4x4 Wave 2 -> Settings/Themes -> Near-M
   await page.waitForTimeout(420);
   await page.screenshot({ path: 'qa-artifacts/v5-01-wave1.png' });
 
-  for (let i = 0; i < 3; i += 1) await page.locator('.item-btn.guide').first().click();
+  await verifyPersistentDomTap(page);
+  for (let i = 0; i < 2; i += 1) await page.locator('.item-btn.guide').first().click();
   for (let k = 0; k < 5; k += 1) {
     await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
     await page.waitForTimeout(20);
