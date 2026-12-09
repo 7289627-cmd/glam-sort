@@ -117,7 +117,7 @@ export function requestAd(kind: AdKind, onState: (playing: boolean) => void): Pr
       onState(false);
       res(o);
     };
-    ad.requestAd(kind, {
+    ad.requestAd?.(kind, {
       adStarted: () => onState(true),
       adFinished: () => end('finished'),
       adError: () => end('error'),
