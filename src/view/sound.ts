@@ -12,12 +12,10 @@ const CLIPS = [
   'fail',
   'marimba-c5',
   'bgm',
-  'vo-sweet',
-  'vo-good',
   'vo-great',
+  'vo-super',
+  'vo-awesome',
   'vo-amazing',
-  'vo-fever',
-  'vo-win',
 ] as const;
 
 type ClipId = (typeof CLIPS)[number];
@@ -25,7 +23,8 @@ type PlayOpts = Readonly<{ clip: ClipId; semi?: number; gain?: number; delay?: n
 
 const SEMI = (n: number): number => Math.pow(2, n / 12);
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16] as const;
-const VO_BY_COMBO: readonly ClipId[] = ['vo-sweet', 'vo-good', 'vo-great', 'vo-amazing', 'vo-fever'];
+const PREPPY_VOS: readonly ClipId[] = ['vo-great', 'vo-super', 'vo-awesome', 'vo-amazing'];
+const VO_COOLDOWN = 8.0;
 
 let ctx: AudioContext | null = null;
 let busIn: DynamicsCompressorNode | null = null;
@@ -37,7 +36,8 @@ let muted = false;
 let portalMuted = false;
 let bgmWanted = false;
 let loadingStarted = false;
-let lastVoTime = 0;
+let lastVoTime = -99;
+let voCursor = 0;
 
 const rawCache = new Map<ClipId, Promise<ArrayBuffer | null>>();
 const buffers = new Map<ClipId, AudioBuffer>();
@@ -159,28 +159,39 @@ function play(o: PlayOpts): void {
   src.start(ctx.currentTime + (o.delay ?? 0));
 }
 
-function playVoice(clip: ClipId, delay = 0.08): void {
-  if (isAudioMuted() || !ctx || !busIn) return;
-  const buf = buffers.get(clip);
-  if (!buf) return;
-  const now = ctx.currentTime;
-  if (activeVo) {
-    try {
-      activeVo.stop();
-    } catch {
-      // Already ended
-    }
+function stopActiveVo(): void {
+  if (!activeVo) return;
+  try {
+    activeVo.stop();
+  } catch {
+    // Already ended
   }
+  activeVo = null;
+}
+
+function nextVoBuffer(): AudioBuffer | undefined {
+  const clip = PREPPY_VOS[voCursor % PREPPY_VOS.length] ?? 'vo-awesome';
+  voCursor += 1;
+  return buffers.get(clip);
+}
+
+function playPreppyVoice(force: boolean, delay = 0.1): void {
+  if (isAudioMuted() || !ctx || !busIn) return;
+  const now = ctx.currentTime;
+  if (!force && now - lastVoTime < VO_COOLDOWN) return;
+  const buf = nextVoBuffer();
+  if (!buf) return;
+  stopActiveVo();
   const src = ctx.createBufferSource();
   const amp = ctx.createGain();
   src.buffer = buf;
-  amp.gain.value = 0.9;
+  amp.gain.value = 0.88;
   src.connect(amp);
   amp.connect(busIn);
   src.start(now + delay);
   activeVo = src;
   lastVoTime = now;
-  duckBgm(1.1);
+  duckBgm(1.0);
 }
 
 export function playUiClick(): void {
@@ -195,26 +206,34 @@ function sfxTap(pair: boolean): void {
 
 function sfxPop(combo: number): void {
   const step = PENTATONIC[Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1))] ?? 0;
-  play({ clip: 'pop', semi: Math.min(10, step * 0.5), gain: 0.82 });
-  play({ clip: 'marimba-c5', semi: step, gain: 0.38 });
-  play({ clip: 'marimba-c5', semi: step + 4, gain: 0.3, delay: 0.045 });
-  if (combo >= 2) play({ clip: 'sparkle', semi: Math.min(12, step), gain: 0.4, delay: 0.05 });
-  const now = ctx?.currentTime ?? 0;
-  if (combo >= 2 || now - lastVoTime > 2.4) {
-    const vo = VO_BY_COMBO[Math.min(VO_BY_COMBO.length - 1, Math.max(0, combo - 1))] ?? 'vo-sweet';
-    playVoice(vo, 0.09);
-  }
+  play({ clip: 'pop', semi: Math.min(10, step * 0.5), gain: 0.84 });
+  play({ clip: 'marimba-c5', semi: step, gain: 0.4 });
+  play({ clip: 'marimba-c5', semi: step + 4, gain: 0.32, delay: 0.045 });
+  if (combo >= 2) play({ clip: 'sparkle', semi: Math.min(12, step), gain: 0.38, delay: 0.05 });
+  if (combo === 3 || combo === 5 || combo === 8) playPreppyVoice(false, 0.12);
 }
 
 const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
   fly: (ev) => sfxTap(ev.kind === 'fly' && ev.pair),
   pop: (ev) => sfxPop(ev.kind === 'pop' ? ev.combo : 1),
+  cubbyClear: () => {
+    play({ clip: 'sparkle', semi: 5, gain: 0.44 });
+    play({ clip: 'marimba-c5', semi: 7, gain: 0.35, delay: 0.03 });
+  },
+  bonusMagnet: () => {
+    play({ clip: 'sparkle', semi: 9, gain: 0.55 });
+    play({ clip: 'marimba-c5', semi: 12, gain: 0.48, delay: 0.05 });
+  },
+  boardClear: () => {
+    play({ clip: 'win', semi: 2, gain: 0.75 });
+    playPreppyVoice(true, 0.15);
+  },
   shuffle: () => play({ clip: 'shuffle', gain: 0.78 }),
-  reveal: () => play({ clip: 'sparkle', semi: 2, gain: 0.32 }),
+  reveal: () => play({ clip: 'sparkle', semi: 2, gain: 0.3 }),
   undo: () => play({ clip: 'undo', gain: 0.72 }),
   win: () => {
-    play({ clip: 'win', gain: 0.88 });
-    playVoice('vo-win', 0.28);
+    play({ clip: 'win', gain: 0.9 });
+    playPreppyVoice(true, 0.25);
   },
   warn: () => play({ clip: 'warn', gain: 0.7 }),
   fail: () => play({ clip: 'fail', gain: 0.8 }),

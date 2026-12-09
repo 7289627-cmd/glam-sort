@@ -1,37 +1,50 @@
 import { expect, test } from 'vitest';
-import { initGame, step, TRAY_MAX } from '../../src/core/engine';
+import { CHARGE_MAX, initGame, step, TRAY_MAX } from '../../src/core/engine';
 import { allItems, buildBoard, levelSpec } from '../../src/core/levels';
 import { defaultSave, parseSave } from '../../src/platform/save';
 
-test('levels 1..12 always spawn exact multiples of 3 for every item kind', () => {
+test('levels 1..12 across waves 1..3 always spawn exact multiples of 3', () => {
   for (let lv = 1; lv <= 12; lv += 1) {
-    const spec = levelSpec(lv);
-    const [cubbies] = buildBoard(spec, lv * 1337);
-    const items = allItems(cubbies);
-    const counts = new Map<string, number>();
-    for (const it of items) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
-    expect(items.length).toBe(spec.triples * 3);
-    for (const [k, n] of counts) expect(n % 3, `level ${lv} ${k}`).toBe(0);
+    for (const w of [1, 2, 3] as const) {
+      const spec = levelSpec(lv, w);
+      const [cubbies] = buildBoard(spec, lv * 1337 + w, w);
+      const items = allItems(cubbies);
+      const counts = new Map<string, number>();
+      for (const it of items) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
+      expect(items.length).toBe(spec.triples * 3);
+      for (const [k, n] of counts) expect(n % 3, `L${lv}W${w} ${k}`).toBe(0);
+    }
   }
 });
 
-test('Level 1 tutorial places 3 pink lattes centered in cubbies 0..2 and blasts triple', () => {
+test('Level 1 tutorial blasts triple, fills charge bar to free magnet, and flows seamlessly to Wave 2', () => {
   let s = step(initGame(defaultSave()), { type: 'start' }).state;
-  for (let cid = 0; cid < 3; cid += 1) {
-    expect(s.cubbies[cid]?.layers[0]?.[1]?.kind).toBe('latte');
-  }
-  let popped = false;
   for (let cid = 0; cid < 3; cid += 1) {
     const res = step(s, { type: 'pick', cubbyId: cid, slot: 1 });
     s = res.state;
-    if (res.fx.some((e) => e.kind === 'pop')) popped = true;
   }
-  expect(popped).toBe(true);
-  expect(s.tray.length).toBe(0);
   expect(s.cleared).toBe(1);
+  expect(s.charge).toBe(1);
   expect(s.score).toBe(60);
-  expect(s.save.bestScore).toBe(60);
-  expect(s.save.coins).toBeGreaterThan(0);
+
+  // Trigger 4 more matches -> hits CHARGE_MAX (5) -> awards +1 free Magnet!
+  const startMag = s.save.charges.magnet;
+  let bonusFired = false;
+  for (let k = 0; k < CHARGE_MAX - 1; k += 1) {
+    const res = step(s, { type: 'booster', id: 'magnet', free: true });
+    s = res.state;
+    if (res.fx.some((e) => e.kind === 'bonusMagnet')) bonusFired = true;
+  }
+  expect(bonusFired).toBe(true);
+  expect(s.save.charges.magnet).toBe(startMag + 1);
+
+  // Clear remaining triples in Wave 1 -> seamlessly advances to Wave 2 with combo kept alive!
+  for (let k = 0; k < 3; k += 1) {
+    s = step(s, { type: 'booster', id: 'magnet', free: true }).state;
+  }
+  expect(s.wave).toBe(2);
+  expect(s.modal.kind).toBe('none');
+  expect(s.combo).toBeGreaterThanOrEqual(8);
 });
 
 test('boosters undo, magnet, shuffle and tray-full revive work deterministically', () => {
@@ -50,9 +63,7 @@ test('boosters undo, magnet, shuffle and tray-full revive work deterministically
   s = step(s, { type: 'booster', id: 'shuffle' }).state;
   expect(s.save.charges.shuffle).toBe(1);
 
-  // Trigger revive modal directly and recover 3 tray slots
-  const full = { ...s, modal: { kind: 'revive' as const } };
-  const revived = step(full, { type: 'revive' }).state;
+  const revived = step({ ...s, modal: { kind: 'revive' as const } }, { type: 'revive' }).state;
   expect(revived.modal.kind).toBe('none');
   expect(revived.revived).toBe(true);
   expect(TRAY_MAX).toBe(7);

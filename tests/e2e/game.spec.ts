@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 fs.mkdirSync('qa-artifacts', { recursive: true });
 
-test('GLAM SORT! full Block-Blast flow: title -> 3-tap tutorial -> pair glow -> fever clear -> next level', async ({
+test('GLAM SORT! Block-Blast 3-wave flow: title -> tutorial -> pair glow -> seamless Wave 2 -> Stage Clear', async ({
   page,
 }) => {
   const errs: string[] = [];
@@ -17,17 +17,18 @@ test('GLAM SORT! full Block-Blast flow: title -> 3-tap tutorial -> pair glow -> 
   await expect(page.locator('.item-btn.guide')).toHaveCount(3);
   await page.screenshot({ path: 'qa-artifacts/v3-02-play-desktop.png' });
 
-  // Tap 2 lattes -> verify 2-in-tray magnetic pair glow activates on the dock!
+  // Tap 2 lattes -> verify magnetic pair glow on dock
   await page.locator('.item-btn.guide').first().click();
   await page.locator('.item-btn.guide').first().click();
   await expect(page.locator('.tray-slot.pair-ready')).toHaveCount(2);
   await page.screenshot({ path: 'qa-artifacts/v3-02b-pair-glow.png' });
 
-  // Tap 3rd latte -> blast clears triple + raises score
+  // Complete 1st triple -> check charge pip + count
   await page.locator('.item-btn.guide').first().click();
-  await expect(page.locator('.prog-wrap span')).toHaveText('1/8');
+  await expect(page.locator('.wave-cnt')).toHaveText('1/8');
+  await expect(page.locator('.pip.on')).toHaveCount(1);
 
-  // Chain magnets to trigger FEVER mode and capture mid-fever + win screens
+  // Chain magnets to trigger COMBO x3 + hot board -> capture combo screenshot
   for (let k = 0; k < 2; k += 1) {
     await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
     await page.waitForTimeout(45);
@@ -35,15 +36,16 @@ test('GLAM SORT! full Block-Blast flow: title -> 3-tap tutorial -> pair glow -> 
   await expect(page.locator('.shell.fever')).toBeVisible();
   await page.screenshot({ path: 'qa-artifacts/v3-02c-fever.png' });
 
-  for (let k = 0; k < 5; k += 1) {
+  // Finish Wave 1 (5 left) + Wave 2 (10) + Wave 3 (12) -> seamless waves -> Stage 1 Clear!
+  for (let k = 0; k < 27; k += 1) {
     await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
-    await page.waitForTimeout(40);
+    await page.waitForTimeout(20);
   }
-  await expect(page.locator('.pill-tag.win')).toContainText('LEVEL 1 CLEAR');
+  await expect(page.locator('.pill-tag.win')).toContainText('STAGE 1 CLEAR');
   await page.screenshot({ path: 'qa-artifacts/v3-03-win.png' });
 
   await page.locator('[data-act="nextLevel"]').click();
-  await expect(page.locator('.lv-chip')).toHaveText('LV 2');
+  await expect(page.locator('.lv-chip')).toHaveText('STAGE 2 · 1/3');
   expect(errs).toEqual([]);
 });
 

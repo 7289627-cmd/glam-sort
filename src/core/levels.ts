@@ -35,14 +35,25 @@ const LEVELS: readonly LevelSpec[] = [
   { level: 12, cols: 3, rows: 4, layers: 3, kinds: 18, triples: 30 },
 ];
 
-export function levelSpec(level: number): LevelSpec {
-  const preset = LEVELS[level - 1];
-  if (preset) return preset;
-  return { level, cols: 3, rows: 4, layers: 3, kinds: 18, triples: Math.min(34, 28 + (level % 6)) };
+export function levelSpec(level: number, wave: 1 | 2 | 3 = 1): LevelSpec {
+  const base = LEVELS[level - 1] ?? {
+    level,
+    cols: 3,
+    rows: 4,
+    layers: 3,
+    kinds: 18,
+    triples: Math.min(34, 28 + (level % 6)),
+  };
+  if (wave === 1) return base;
+  return {
+    ...base,
+    kinds: Math.min(ITEMS.length, base.kinds + wave - 1),
+    triples: Math.min(base.cols * base.rows * base.layers, base.triples + (wave - 1) * 2),
+  };
 }
 
-function buildPool(spec: LevelSpec, seed: number): readonly [readonly ItemKind[], number] {
-  const [mixed, s1] = spec.level === 1 ? [ITEMS, seed] : shuffleArr(ITEMS, seed);
+function buildPool(spec: LevelSpec, wave: 1 | 2 | 3, seed: number): readonly [readonly ItemKind[], number] {
+  const [mixed, s1] = spec.level === 1 && wave === 1 ? [ITEMS, seed] : shuffleArr(ITEMS, seed);
   const active = mixed.slice(0, Math.min(spec.kinds, ITEMS.length));
   const pool: ItemKind[] = [];
   for (let i = 0; i < spec.triples; i += 1) {
@@ -98,14 +109,18 @@ function fillLayers(
   return [grid, offset + 1];
 }
 
-export function buildBoard(spec: LevelSpec, seed: number): readonly [readonly Cubby[], number, number] {
+export function buildBoard(
+  spec: LevelSpec,
+  seed: number,
+  wave: 1 | 2 | 3 = 1,
+): readonly [readonly Cubby[], number, number] {
   const count = spec.cols * spec.rows;
-  const [pool, s1] = buildPool(spec, seed);
+  const [pool, s1] = buildPool(spec, wave, seed);
   const [grid, nextUid] = fillLayers(pool, count, spec.layers);
   const base: Cubby[] = grid.map((layers, id) => ({
     id,
     layers: layers.length > 0 ? layers : [[null, null, null]],
   }));
-  const cubbies = spec.level === 1 ? fixLevel1Tutorial(base) : base;
+  const cubbies = spec.level === 1 && wave === 1 ? fixLevel1Tutorial(base) : base;
   return [cubbies, s1, nextUid];
 }

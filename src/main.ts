@@ -30,7 +30,19 @@ let lastRender = '';
 let shownScore = 0;
 
 function renderKey(s: GameState): string {
-  return JSON.stringify([s.spec.level, s.cubbies, s.tray, s.combo, s.cleared, s.modal, s.save, canRewarded()]);
+  return JSON.stringify([
+    s.spec.level,
+    s.wave,
+    s.cubbies,
+    s.tray,
+    s.combo,
+    s.charge,
+    s.idleSec >= 4,
+    s.cleared,
+    s.modal,
+    s.save,
+    canRewarded(),
+  ]);
 }
 
 function pulseClass(sel: string, cls: string, ms: number): void {

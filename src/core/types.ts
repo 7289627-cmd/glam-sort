@@ -48,6 +48,9 @@ export type Modal =
 export type FxEvent =
   | Readonly<{ kind: 'fly'; item: ItemKind; fromCubby: number; fromSlot: 0 | 1 | 2; toSlot: number; pair: boolean }>
   | Readonly<{ kind: 'pop'; item: ItemKind; slots: readonly number[]; combo: number; pts: number; coins: number }>
+  | Readonly<{ kind: 'cubbyClear'; cubbyId: number }>
+  | Readonly<{ kind: 'bonusMagnet' }>
+  | Readonly<{ kind: 'boardClear'; wave: number; pts: number }>
   | Readonly<{ kind: 'reveal'; cubbyId: number }>
   | Readonly<{ kind: 'shuffle' }>
   | Readonly<{ kind: 'undo' }>
@@ -67,11 +70,14 @@ export type SaveState = Readonly<{
 export type GameState = Readonly<{
   save: SaveState;
   spec: LevelSpec;
+  wave: 1 | 2 | 3;
   cubbies: readonly Cubby[];
   tray: readonly TrayItem[];
   score: number;
   combo: number;
   comboLeft: number;
+  charge: number;
+  idleSec: number;
   cleared: number;
   totalTriples: number;
   revived: boolean;
