@@ -1,128 +1,90 @@
-import { BOOSTER_PRICE, canClaimDaily, DAILY_GIFTS, THEMES } from '../core/meta';
-import type { BoosterId, GameState, Modal, Stars } from '../core/types';
+import { runBarProgress, THEMES, themeUnlocked } from '../core/meta';
+import type { GameState, Modal } from '../core/types';
+import { ICON } from './icons';
 
-const icon3d = (name: string, cls = 'ic3d'): string =>
-  `<img class="${cls}" src="./ui/${name}.webp" alt="" draggable="false" />`;
-
-const starRow = (n: Stars): string =>
-  [1, 2, 3].map((i) => `<img class="star3d${i <= n ? ' on' : ''}" src="./ui/star.webp" alt="" />`).join('');
-
-function themeLabel(active: boolean, owned: boolean, price: number): string {
-  if (active) return 'EQUIPPED';
-  return owned ? 'USE' : `${price}`;
-}
-
-function renderShop(s: GameState): string {
-  const themesHtml = THEMES.map((t) => {
-    const owned = s.save.unlockedThemes.includes(t.id);
-    const active = s.save.theme === t.id;
-    const label = themeLabel(active, owned, t.price);
-    const locked = !owned && s.save.coins < t.price;
-    return `<button class="theme-tile${active ? ' active' : ''}" data-act="selectTheme" data-arg="${t.id}"${locked ? ' disabled' : ''}>
-      <i class="swatch" style="background:${t.swatch}"></i>
-      <b>${t.name}</b>
-      <span class="t-price">${owned ? label : `${icon3d('coin', 'ch-mini')} ${label}`}</span>
-    </button>`;
-  }).join('');
-  const boosters: readonly [BoosterId, string][] = [
-    ['undo', 'Undo'],
-    ['magnet', 'Magnet'],
-    ['shuffle', 'Shuffle'],
-  ];
-  const boostHtml = boosters
-    .map(([id, name]) => {
-      const cost = BOOSTER_PRICE[id];
-      const dis = s.save.coins < cost ? ' disabled' : '';
-      return `<button class="shop-boost" data-act="buyBooster" data-arg="${id}"${dis}>
-        ${icon3d(id, 'sb-ico')}<b>${name} (${s.save.charges[id]})</b>
-        <span class="t-price">${icon3d('coin', 'ch-mini')} ${cost}</span>
-      </button>`;
-    })
-    .join('');
-  return `<div class="modal-backdrop"><div class="card wide-card">
-    <div class="modal-head"><h2>BOUTIQUE SHOP</h2><div class="stat-pill coins">${icon3d('coin')}<span>${s.save.coins}</span></div></div>
-    <div class="shop-sec">Board Themes</div>
-    <div class="theme-grid">${themesHtml}</div>
-    <div class="shop-sec">Power-Up Refills</div>
-    <div class="boost-grid">${boostHtml}</div>
-    <button class="cta-btn ghost" data-act="openMap">Back to Path</button>
-  </div></div>`;
-}
-
-function renderDaily(s: GameState, canAd: boolean, playIcon: string): string {
-  const claimable = canClaimDaily(s.save, s.today);
-  const doneChal = s.save.lastChallengeDate === s.today;
-  const cells = DAILY_GIFTS.map((g) => {
-    const past = g.day < s.save.dailyDay;
-    const cur = g.day === s.save.dailyDay;
-    const cls = `day-cell${past ? ' past' : ''}${cur && claimable ? ' ready' : ''}`;
-    return `<div class="${cls}"><span>D${g.day}</span>${icon3d(g.booster ?? 'coin', 'd-ico')}<b>${g.label}</b></div>`;
-  }).join('');
-  const claimBtns = claimable
-    ? `<button class="cta-btn pink" data-act="claimDaily">Claim Day ${s.save.dailyDay} Gift</button>${canAd ? `<button class="cta-btn gold" data-act="claimDailyAd">${playIcon} Watch Ad · 2× Daily Gift</button>` : ''}`
-    : '<div class="pill-tag win">TODAY&apos;S GIFT CLAIMED!</div>';
-  return `<div class="modal-backdrop"><div class="card wide-card">
-    <h2>DAILY REWARDS</h2>
-    <div class="day-grid">${cells}</div>
+function renderRevive(s: GameState, m: Extract<Modal, { kind: 'revive' }>, canAd: boolean): string {
+  const bar = runBarProgress(s.score, s.tierIndex, s.runBestStart);
+  let headline = `KEEP WAVE ${s.spec.wave} ALIVE!`;
+  if (m.beatingBest) headline = 'NEW RECORD IN PROGRESS!';
+  else if (m.toBest > 0 && m.toBest <= 1200) headline = `ONLY ${m.toBest.toLocaleString()} PTS TO BEST!`;
+  const cta = canAd
+    ? `<button class="cta-btn green pulse-cta" data-act="reviveAd">${ICON.adPlay} WATCH AD · CLEAR 3 SLOTS</button>`
+    : `<button class="cta-btn green pulse-cta" data-act="reviveFree">${ICON.play} CONTINUE · CLEAR 3 SLOTS</button>`;
+  return `<div class="modal-backdrop"><div class="card">
+    <div class="pill-tag warn">TRAY FULL</div>
+    <h2>${headline}</h2>
+    <div class="revive-stat"><b>${s.score.toLocaleString()}</b><span>WAVE ${s.spec.wave} · ${bar.tierName}</span></div>
+    <div class="mini-meter"><i style="width:${Math.max(12, Math.round(bar.pct))}%"></i></div>
+    <p class="lead">Return 3 items to the board and keep your run going.</p>
     <div class="btn-stack">
-      ${claimBtns}
-      <button class="cta-btn ${doneChal ? 'ghost' : 'gold'}" data-act="playDaily">${playIcon} ${doneChal ? 'Replay Daily 4×4' : 'Play Daily 4×4 (+150 Coins)'}</button>
-      <button class="cta-btn ghost" data-act="openMap">Back to Path</button>
+      ${cta}
+      <button class="cta-btn ghost" data-act="giveUp">End Run</button>
     </div>
   </div></div>`;
 }
 
-function renderChest(m: Extract<Modal, { kind: 'chest' }>, canAd: boolean, playIcon: string): string {
-  const dblBtn =
-    canAd && !m.doubled
-      ? `<button class="cta-btn gold" data-act="doubleChestAd">${playIcon} Watch Ad · Double Chest!</button>`
-      : '';
+function renderGameOver(s: GameState, m: Extract<Modal, { kind: 'gameover' }>): string {
+  const badge = m.isNewBest
+    ? '<div class="pill-tag best">NEW BEST SCORE!</div>'
+    : '<div class="pill-tag neutral">RUN COMPLETE</div>';
+  const sub =
+    !m.isNewBest && m.toBest > 0
+      ? `<p class="lead">${m.toBest.toLocaleString()} pts away from your ${s.save.bestScore.toLocaleString()} record</p>`
+      : `<p class="lead">Reached Wave ${s.spec.wave} · Best Wave ${s.save.bestWave}</p>`;
   return `<div class="modal-backdrop"><div class="card">
-    <div class="pill-tag win">9-STAR TREASURE CHEST!</div>
-    <div class="hero-preview">${icon3d('star')}${icon3d(m.booster)}${icon3d('coin')}</div>
-    <h2>+${m.coins} Coins &amp; +${m.doubled ? 2 : 1} ${m.booster.toUpperCase()}!</h2>
-    <div class="btn-stack">${dblBtn}<button class="cta-btn pink" data-act="openMap">Awesome!</button></div>
+    ${badge}
+    <div class="win-score">${s.score.toLocaleString()}</div>
+    <div class="best-row">${ICON.crown}<span>BEST ${s.save.bestScore.toLocaleString()}</span></div>
+    ${sub}
+    <div class="btn-stack">
+      <button class="cta-btn green" data-act="restart">${ICON.restart} PLAY AGAIN</button>
+    </div>
   </div></div>`;
 }
 
-function renderRevive(s: GameState, canAd: boolean, playIcon: string): string {
-  const streakWarn =
-    s.save.winStreak > 0 ? `<div class="best-badge">SAVE YOUR ${s.save.winStreak}-WIN STREAK!</div>` : '';
-  const adBtn = canAd
-    ? `<button class="cta-btn gold" data-act="reviveAd">${playIcon} Watch Ad · Clear 3 Slots</button>`
-    : '<button class="cta-btn gold" data-act="reviveFree">Free Revive (+3 Slots)</button>';
-  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag warn">DOCK FULL!</div>${streakWarn}<h2>KEEP BLASTING!</h2><p class="lead">Return 3 items to the board and keep your streak alive!</p><div class="btn-stack">${adBtn}<button class="cta-btn ghost" data-act="restart">Give Up &amp; Restart</button></div></div></div>`;
-}
-
-function renderWin(s: GameState, m: Extract<Modal, { kind: 'win' }>, canAd: boolean, playIcon: string): string {
-  const dblBtn =
-    canAd && !m.doubled
-      ? `<button class="cta-btn gold" data-act="doubleAd">${playIcon} Watch Ad · Claim 2× (+${m.coins})</button>`
-      : '';
-  const chestTag = m.chestBonus ? '<div class="best-badge">MILESTONE BONUS +1 MAGNET!</div>' : '';
-  const bestTag = m.isBest ? '<div class="best-badge">NEW BEST SCORE!</div>' : '';
-  const title = m.dailyWin ? 'DAILY 4×4 CLEAR!' : `STAGE ${s.spec.level} CLEAR!`;
-  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag win">${title}</div><div class="stars-big">${starRow(m.stars)}</div>${chestTag}${bestTag}<div class="win-score">${s.score.toLocaleString()}</div><div class="coin-award">${icon3d('coin')} +${m.coins} Coins</div><div class="btn-stack">${dblBtn}<button class="cta-btn pink" data-act="nextLevel">${m.dailyWin ? 'Back to Campaign ▸' : 'Next Stage ▸'}</button><button class="cta-btn ghost" data-act="openMap">View Path Map</button></div></div></div>`;
+function renderThemes(s: GameState): string {
+  const tiles = THEMES.map((t) => {
+    const unlocked = themeUnlocked(s.save, t.id);
+    const active = s.save.theme === t.id;
+    let status = `${ICON.lock} ${t.unlockScore.toLocaleString()}`;
+    if (active) status = 'ACTIVE';
+    else if (unlocked) status = 'USE';
+    return `<button class="theme-tile${active ? ' active' : ''}" data-act="selectTheme" data-arg="${t.id}"${unlocked ? '' : ' disabled'}>
+      <i class="swatch" style="background:${t.swatch}"></i>
+      <b>${t.name}</b>
+      <span class="t-meta">${status}</span>
+    </button>`;
+  }).join('');
+  return `<div class="modal-backdrop"><div class="card wide-card">
+    <h2>BOARD THEMES</h2>
+    <p class="lead">Beat high-score milestones to unlock new palettes.</p>
+    <div class="theme-grid">${tiles}</div>
+    <button class="cta-btn ghost" data-act="resume">Back to Board</button>
+  </div></div>`;
 }
 
 function renderPause(s: GameState): string {
-  const subtitle = s.dailyMode ? 'Daily 4×4 Remix' : `Stage ${s.spec.level}: ${s.spec.name} · Wave ${s.wave}/3`;
   const muteLabel = s.save.muted ? 'Unmute Sound' : 'Mute Sound';
-  return `<div class="modal-backdrop"><div class="card"><h2>PAUSED</h2><p class="lead">${subtitle}</p><div class="btn-stack"><button class="cta-btn pink" data-act="resume">Resume</button><button class="cta-btn ghost" data-act="openMap">Stage Path Map</button><button class="cta-btn ghost" data-act="restart">Restart</button><button class="cta-btn ghost" data-act="mute">${muteLabel}</button></div></div></div>`;
+  return `<div class="modal-backdrop"><div class="card">
+    <h2>PAUSED</h2>
+    <p class="lead">Wave ${s.spec.wave} · Score ${s.score.toLocaleString()}</p>
+    <div class="btn-stack">
+      <button class="cta-btn green" data-act="resume">${ICON.play} RESUME</button>
+      <button class="cta-btn ghost" data-act="openThemes">${ICON.palette} Board Themes</button>
+      <button class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
+      <button class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
+    </div>
+  </div></div>`;
 }
 
-type ModalRenderer = (s: GameState, canAd: boolean, playIcon: string) => string;
+type ModalFn = (s: GameState, canAd: boolean) => string;
 
-const MODAL_RENDERERS: Readonly<Record<Modal['kind'], ModalRenderer>> = {
-  shop: (s) => renderShop(s),
-  daily: (s, canAd, playIcon) => renderDaily(s, canAd, playIcon),
-  chest: (s, canAd, playIcon) => (s.modal.kind === 'chest' ? renderChest(s.modal, canAd, playIcon) : ''),
-  revive: (s, canAd, playIcon) => renderRevive(s, canAd, playIcon),
-  win: (s, canAd, playIcon) => (s.modal.kind === 'win' ? renderWin(s, s.modal, canAd, playIcon) : ''),
+const RENDERERS: Readonly<Record<Modal['kind'], ModalFn>> = {
+  revive: (s, canAd) => (s.modal.kind === 'revive' ? renderRevive(s, s.modal, canAd) : ''),
+  gameover: (s) => (s.modal.kind === 'gameover' ? renderGameOver(s, s.modal) : ''),
+  themes: (s) => renderThemes(s),
   pause: (s) => renderPause(s),
-  map: () => '',
   none: () => '',
 };
 
-export const renderOverlayModal = (s: GameState, canAd: boolean, playIcon: string): string =>
-  MODAL_RENDERERS[s.modal.kind](s, canAd, playIcon);
+export const renderOverlayModal = (s: GameState, canAd: boolean): string => RENDERERS[s.modal.kind](s, canAd);

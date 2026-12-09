@@ -1,12 +1,34 @@
-import { ITEMS } from './types';
-import type { Cell, ItemKind, LevelSpec, SlotItem } from './types';
+import type { Cell, Item, ItemKind, WaveSpec } from './types';
+
+export const ITEM_POOL: readonly ItemKind[] = [
+  'latte',
+  'lipstick',
+  'perfume',
+  'handbag',
+  'sunglasses',
+  'ring',
+  'camera',
+  'macaron',
+  'crown',
+  'cupcake',
+  'donut',
+  'heel',
+  'headphones',
+  'bear',
+  'key',
+  'envelope',
+  'loupe',
+  'potion',
+];
 
 export function nextRand(seed: number): readonly [number, number] {
-  const s = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return [s / 4294967296, s];
+  const next = (seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(next ^ (next >>> 15), 1 | next);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, next];
 }
 
-export function shuffleArr<T>(arr: readonly T[], seed: number): readonly [readonly T[], number] {
+export function shuffleWithSeed<T>(arr: readonly T[], seed: number): readonly [readonly T[], number] {
   const out = [...arr];
   let s = seed;
   for (let i = out.length - 1; i > 0; i -= 1) {
@@ -15,98 +37,90 @@ export function shuffleArr<T>(arr: readonly T[], seed: number): readonly [readon
     const j = Math.floor(r * (i + 1));
     const a = out[i];
     const b = out[j];
-    if (a !== undefined && b !== undefined) [out[i], out[j]] = [b, a];
+    if (a !== undefined && b !== undefined) {
+      out[i] = b;
+      out[j] = a;
+    }
   }
   return [out, s];
 }
 
-export const SAGA_STAGES: readonly LevelSpec[] = [
-  { level: 1, name: 'Vanity Corner', cols: 3, rows: 3, kinds: 5, triples: 6, unlockItem: 'latte' },
-  { level: 2, name: 'Latte Lounge', cols: 4, rows: 4, kinds: 6, triples: 10, unlockItem: 'sunglasses' },
-  { level: 3, name: 'Lipstick Alley', cols: 4, rows: 4, kinds: 7, triples: 12, unlockItem: 'ring' },
-  { level: 4, name: 'Perfume Pavilion', cols: 4, rows: 4, kinds: 8, triples: 13, unlockItem: 'camera' },
-  { level: 5, name: 'Macaron Terrace', cols: 4, rows: 4, kinds: 9, triples: 14, chest: true, unlockItem: 'macaron' },
-  { level: 6, name: 'Velvet Runway', cols: 4, rows: 4, kinds: 10, triples: 15, unlockItem: 'crown' },
-  { level: 7, name: 'Diamond Vault', cols: 4, rows: 4, kinds: 11, triples: 16, unlockItem: 'headphones' },
-  { level: 8, name: 'Rosewood Salon', cols: 4, rows: 4, kinds: 12, triples: 17, unlockItem: 'cupcake' },
-  { level: 9, name: 'Champagne Suite', cols: 4, rows: 4, kinds: 14, triples: 18, unlockItem: 'key' },
-  { level: 10, name: 'Crown Gallery', cols: 4, rows: 4, kinds: 15, triples: 19, chest: true, unlockItem: 'heel' },
-  { level: 11, name: 'Starlight Gala', cols: 4, rows: 4, kinds: 16, triples: 20, unlockItem: 'bear' },
-  { level: 12, name: 'Royal Penthouse', cols: 4, rows: 4, kinds: 18, triples: 21, chest: true, unlockItem: 'potion' },
-];
-
-export const DAILY_SPEC: LevelSpec = {
-  level: 0,
-  name: 'Daily Remix',
-  cols: 4,
-  rows: 4,
-  kinds: 10,
-  triples: 14,
-};
-
-export function levelSpec(level: number, wave: 1 | 2 | 3 = 1): LevelSpec {
-  const base = SAGA_STAGES[level - 1] ?? {
-    level,
-    name: `VIP Boutique ${level}`,
-    cols: 4,
-    rows: 4,
-    kinds: 18,
-    triples: Math.min(24, 19 + (level % 5)),
-    chest: level % 5 === 0,
-    unlockItem: ITEMS[level % ITEMS.length] ?? 'crown',
-  };
-  if (wave === 1) return base;
-  return {
-    ...base,
-    kinds: Math.min(ITEMS.length, base.kinds + wave - 1),
-    triples: base.triples + (wave - 1) * 2,
-  };
+// Block Blast "Boost Then Pinch" Endless Wave Curve:
+// Wave 1: Breezy 3x3 warm-up (instant dopamine).
+// Wave 2: Big 4x4 opens up, forgiving stacks.
+// Wave 3+: Progressive variety + deeper stacks + buried 3rd-item "pinch points"
+// that stay 100% solvable while creating high-stakes 5-6/7 dock near-misses!
+export function waveSpec(wave: number): WaveSpec {
+  const w = Math.max(1, Math.floor(wave));
+  if (w === 1) return { wave: 1, cols: 3, kinds: 4, triples: 6, pinchRatio: 0 };
+  if (w === 2) return { wave: 2, cols: 4, kinds: 6, triples: 8, pinchRatio: 0.25 };
+  const kinds = Math.min(ITEM_POOL.length, 6 + (w - 2) * 2);
+  const triples = Math.min(24, 8 + (w - 2) * 2);
+  const pinchRatio = Math.min(0.84, 0.35 + (w - 3) * 0.14);
+  return { wave: w, cols: 4, kinds, triples, pinchRatio };
 }
 
-function buildPool(spec: LevelSpec, wave: 1 | 2 | 3, seed: number): readonly [readonly ItemKind[], number] {
-  const [mixed, s1] = spec.level === 1 && wave === 1 ? [ITEMS, seed] : shuffleArr(ITEMS, seed);
-  const active = mixed.slice(0, Math.min(spec.kinds, ITEMS.length));
-  const pool: ItemKind[] = [];
-  for (let i = 0; i < spec.triples; i += 1) {
-    const k = active[i % active.length] ?? 'latte';
-    pool.push(k, k, k);
-  }
-  return shuffleArr(pool, s1);
-}
-
-export function allItems(cells: readonly Cell[]): readonly SlotItem[] {
-  return cells.flatMap((c) => c.stack);
-}
-
-function fixLevel1Tutorial(cells: readonly Cell[]): readonly Cell[] {
-  const flat = allItems(cells);
-  const lattes = flat.filter((x) => x.kind === 'latte').slice(0, 3);
-  const rest = flat.filter((x) => !lattes.some((l) => l.uid === x.uid));
-  if (lattes.length < 3) return cells;
-  const stacks: SlotItem[][] = cells.map((_, i) => {
-    const first = i < 3 ? lattes[i] : rest.shift();
-    return first ? [first] : [];
-  });
-  let idx = 0;
-  for (const item of rest) {
-    stacks[idx % cells.length]?.push(item);
-    idx += 1;
-  }
-  return cells.map((c, i) => ({ ...c, stack: stacks[i] ?? [] }));
-}
-
-export function buildBoard(
-  spec: LevelSpec,
+function splitTopAndBuried(
+  chosen: readonly ItemKind[],
+  spec: WaveSpec,
   seed: number,
-  wave: 1 | 2 | 3 = 1,
-): readonly [readonly Cell[], number, number] {
-  const count = spec.cols * spec.rows;
-  const [pool, s1] = buildPool(spec, wave, seed);
-  const stacks: SlotItem[][] = Array.from({ length: count }, () => []);
-  pool.forEach((kind, i) => {
-    stacks[i % count]?.push({ uid: i + 1, kind });
-  });
-  const base: Cell[] = stacks.map((stack, id) => ({ id, stack }));
-  const cells = spec.level === 1 && wave === 1 ? fixLevel1Tutorial(base) : base;
-  return [cells, s1, pool.length + 1];
+): readonly [readonly ItemKind[], readonly ItemKind[], number] {
+  const front: ItemKind[] = [];
+  const buried: ItemKind[] = [];
+  let s = seed;
+  for (let i = 0; i < spec.triples; i += 1) {
+    const k = chosen[i % chosen.length] ?? 'latte';
+    const [r, ns] = nextRand(s);
+    s = ns;
+    if (r < spec.pinchRatio) {
+      // Pinch triple: 2 tempting copies near top, 3rd copy buried deeper under decoys!
+      front.push(k, k);
+      buried.push(k);
+    } else {
+      front.push(k, k, k);
+    }
+  }
+  const [shufFront, s1] = shuffleWithSeed(front, s);
+  const [shufBuried, s2] = shuffleWithSeed(buried, s1);
+  return [shufFront, shufBuried, s2];
 }
+
+function pullGuidedLattes(list: ItemKind[], stacks: Item[][]): number {
+  let uid = 1;
+  let pulled = 0;
+  for (let i = list.length - 1; i >= 0 && pulled < 3; i -= 1) {
+    if (list[i] === 'latte') {
+      list.splice(i, 1);
+      stacks[pulled]?.push({ uid: uid++, kind: 'latte' });
+      pulled += 1;
+    }
+  }
+  return uid;
+}
+
+function placeIntoCells(
+  kinds: readonly ItemKind[],
+  cellCount: number,
+  guideLatte: boolean,
+): readonly [readonly Cell[], number] {
+  const stacks: Item[][] = Array.from({ length: cellCount }, () => []);
+  const list = [...kinds];
+  let uid = guideLatte ? pullGuidedLattes(list, stacks) : 1;
+  for (let i = 0; i < list.length; i += 1) {
+    const kind = list[i];
+    if (kind !== undefined) stacks[i % cellCount]?.push({ uid: uid++, kind });
+  }
+  return [stacks.map((stack, id) => ({ id, stack })), uid];
+}
+
+export function buildBoard(spec: WaveSpec, seed: number): readonly [readonly Cell[], number, number] {
+  const pool =
+    spec.wave === 1 ? ITEM_POOL.slice(0, spec.kinds) : shuffleWithSeed(ITEM_POOL, seed)[0].slice(0, spec.kinds);
+  const [front, buried, s1] = splitTopAndBuried(pool, spec, seed ^ 0x9e3779b9);
+  // Front items fill upper stack positions first; buried pinch items settle deeper below them!
+  const ordered = [...front, ...buried];
+  const [cells, nextUid] = placeIntoCells(ordered, spec.cols * spec.cols, spec.wave === 1);
+  return [cells, s1, nextUid];
+}
+
+export const allItems = (cells: readonly Cell[]): readonly Item[] => cells.flatMap((c) => c.stack);

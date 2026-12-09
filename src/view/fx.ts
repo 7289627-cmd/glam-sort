@@ -1,4 +1,4 @@
-import { ITEMS } from '../core/types';
+import { ITEM_POOL } from '../core/levels';
 import type { FxEvent } from '../core/types';
 import {
   addRing,
@@ -32,7 +32,6 @@ type Spark = {
   max: number;
   r: number;
   col: string;
-  img?: HTMLImageElement;
   rot: number;
   vr: number;
 };
@@ -49,15 +48,12 @@ let slams: Slam[] = [];
 let sparks: Spark[] = [];
 const imgs = new Map<string, HTMLImageElement>();
 
-function loadImg(key: string, src: string): void {
-  const im = new Image();
-  im.src = src;
-  imgs.set(key, im);
-}
-
 export function preloadItems(): void {
-  for (const k of ITEMS) loadImg(k, `./items/${k}.webp`);
-  for (const u of ['star', 'coin', 'fire', 'magnet']) loadImg(u, `./ui/${u}.webp`);
+  for (const k of ITEM_POOL) {
+    const im = new Image();
+    im.src = `./items/${k}.webp`;
+    imgs.set(k, im);
+  }
 }
 
 export function mountFxCanvas(host: HTMLElement): void {
@@ -90,17 +86,15 @@ function burstAt(x: number, y: number, count: number, speed: number): void {
   for (let i = 0; i < count; i += 1) {
     const a = (Math.PI * 2 * i) / count + (i % 3) * 0.14;
     const spd = speed * (0.55 + ((i * 37) % 10) / 14);
-    const img = i % 4 === 0 ? imgs.get(i % 8 === 0 ? 'coin' : 'star') : undefined;
     sparks.push({
       x,
       y,
       vx: Math.cos(a) * spd,
       vy: Math.sin(a) * spd - 125,
-      life: 0.72,
-      max: 0.72,
-      r: img ? 15 : 5 + (i % 4) * 2.2,
+      life: 0.7,
+      max: 0.7,
+      r: 4 + (i % 4) * 2.2,
       col: COLORS[i % COLORS.length] ?? '#ff3b7f',
-      ...(img ? { img } : {}),
       rot: i * 0.7,
       vr: (i % 2 === 0 ? 1 : -1) * 5.5,
     });
@@ -121,23 +115,9 @@ function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
   spawnSlams(ev.slots, ev.item, mid);
   const col = ev.combo >= 2 ? '#ffd166' : '#ff5e96';
   addRing(mid[0], mid[1], ev.combo >= 2 ? 150 : 105, col);
-  burstAt(mid[0], mid[1], ev.combo >= 2 ? 32 : 22, ev.combo >= 2 ? 325 : 240);
+  burstAt(mid[0], mid[1], ev.combo >= 2 ? 30 : 20, ev.combo >= 2 ? 320 : 235);
   const text = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'NICE!';
-  setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.95, col, big: ev.combo >= 2 });
-}
-
-function emitCellClear(cellId: number): void {
-  const from = centerOf(`[data-cell-box="${cellId}"]`);
-  const to = centerOf('[data-coins]');
-  const coin = imgs.get('coin');
-  if (!from) return;
-  addRing(from[0], from[1], 110, '#ffd166');
-  burstAt(from[0], from[1], 14, 190);
-  if (to && coin) flyers.push({ img: coin, x0: from[0], y0: from[1], x1: to[0], y1: to[1], t: 0, dur: 0.48, sz: 34 });
-  setBanner(
-    { text: 'TILE CLEAR!', sub: '+50', x: from[0], y: from[1], t: 0, dur: 0.85, col: '#ffe066', big: false },
-    false,
-  );
+  setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.92, col, big: ev.combo >= 2 });
 }
 
 const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>> = {
@@ -152,34 +132,65 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
     if (ev.kind === 'pop') emitPop(ev);
   },
   cellClear: (ev) => {
-    if (ev.kind === 'cellClear') emitCellClear(ev.cellId);
+    if (ev.kind !== 'cellClear') return;
+    const from = centerOf(`[data-cell-box="${ev.cellId}"]`);
+    if (!from) return;
+    addRing(from[0], from[1], 105, '#ffd166');
+    burstAt(from[0], from[1], 14, 185);
+    setBanner(
+      { text: 'CLEAR!', sub: '+50', x: from[0], y: from[1], t: 0, dur: 0.8, col: '#ffe066', big: false },
+      false,
+    );
   },
-  bonusMagnet: () => {
-    const pt = centerOf('[data-arg="magnet"]') ?? [vw / 2, vh * 0.9];
-    addRing(pt[0], pt[1], 95, '#ff5e96');
-    burstAt(pt[0], pt[1], 18, 220);
-    setBanner({ text: 'FREE MAGNET!', sub: '+1', x: pt[0], y: pt[1] - 44, t: 0, dur: 1.05, col: '#ff85b3', big: true });
-  },
-  boardClear: (ev) => {
-    if (ev.kind !== 'boardClear') return;
-    burstAt(vw * 0.3, vh * 0.4, 26, 320);
-    burstAt(vw * 0.7, vh * 0.4, 26, 320);
+  milestone: (ev) => {
+    if (ev.kind !== 'milestone') return;
+    const pt = centerOf('[data-run-bar]') ?? [vw / 2, vh * 0.16];
+    addRing(pt[0], pt[1], 130, '#ffd166');
+    burstAt(pt[0], pt[1], 24, 260);
     setBanner({
-      text: 'BOARD CLEAR!',
-      sub: `+${ev.pts}`,
+      text: `${ev.tier} TIER!`,
+      sub: `+1 ${ev.booster.toUpperCase()}`,
       x: vw / 2,
-      y: vh * 0.42,
+      y: vh * 0.28,
       t: 0,
       dur: 1.15,
       col: '#ffd166',
       big: true,
     });
   },
-  win: () => {
+  newBest: () => {
+    burstAt(vw * 0.3, vh * 0.25, 28, 320);
+    burstAt(vw * 0.7, vh * 0.25, 28, 320);
+    setBanner({
+      text: 'NEW BEST!',
+      sub: 'KEEP GOING!',
+      x: vw / 2,
+      y: vh * 0.32,
+      t: 0,
+      dur: 1.25,
+      col: '#ffe066',
+      big: true,
+    });
+  },
+  waveClear: (ev) => {
+    if (ev.kind !== 'waveClear') return;
+    burstAt(vw * 0.28, vh * 0.42, 26, 310);
+    burstAt(vw * 0.72, vh * 0.42, 26, 310);
+    setBanner({
+      text: `WAVE ${ev.wave} CLEAR!`,
+      sub: `+${ev.pts}`,
+      x: vw / 2,
+      y: vh * 0.42,
+      t: 0,
+      dur: 1.1,
+      col: '#4ade80',
+      big: true,
+    });
+  },
+  fail: () => {
     flyers = [];
+    slams = [];
     clearBanners();
-    burstAt(vw * 0.22, vh * 0.34, 30, 340);
-    burstAt(vw * 0.78, vh * 0.34, 30, 340);
   },
 };
 
@@ -215,18 +226,12 @@ function drawSparks(c: CanvasRenderingContext2D, dt: number): void {
   for (const p of sparks) {
     [p.x, p.y, p.vy, p.rot] = [p.x + p.vx * dt, p.y + p.vy * dt, p.vy + 520 * dt, p.rot + p.vr * dt];
     c.globalAlpha = Math.max(0, p.life / p.max);
-    if (p.img && p.img.naturalWidth > 0) {
-      c.save();
-      c.translate(p.x, p.y);
-      c.rotate(p.rot);
-      c.drawImage(p.img, -p.r, -p.r, p.r * 2, p.r * 2);
-      c.restore();
-    } else {
-      c.fillStyle = p.col;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
-    }
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(p.rot);
+    c.fillStyle = p.col;
+    c.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2);
+    c.restore();
   }
   c.globalAlpha = 1;
 }

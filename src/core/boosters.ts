@@ -1,5 +1,5 @@
-import { allItems, shuffleArr } from './levels';
-import type { BoosterId, Cell, FxEvent, GameState, ItemKind, SlotItem, StepResult, TrayItem } from './types';
+import { allItems, shuffleWithSeed } from './levels';
+import type { BoosterId, Cell, FxEvent, GameState, Item, ItemKind, StepResult, TrayItem } from './types';
 
 export function insertGrouped(tray: readonly TrayItem[], item: TrayItem): readonly [readonly TrayItem[], number] {
   let idx = -1;
@@ -24,9 +24,9 @@ export function findTriple(tray: readonly TrayItem[]): readonly [ItemKind, reado
 }
 
 export function returnItemToCells(cells: readonly Cell[], t: TrayItem): readonly Cell[] {
-  const slotItem: SlotItem = { uid: t.uid, kind: t.kind };
+  const item: Item = { uid: t.uid, kind: t.kind };
   const targetId = cells[t.fromCell] ? t.fromCell : 0;
-  return cells.map((c) => (c.id === targetId ? { ...c, stack: [slotItem, ...c.stack] } : c));
+  return cells.map((c) => (c.id === targetId ? { ...c, stack: [item, ...c.stack] } : c));
 }
 
 export function applyUndo(s: GameState): StepResult | null {
@@ -44,7 +44,7 @@ function removeFromCells(
   let left = need;
   const fromIds: number[] = [];
   const next = cells.map((c) => {
-    const kept: SlotItem[] = [];
+    const kept: Item[] = [];
     for (const it of c.stack) {
       if (left > 0 && it.kind === kind) {
         left -= 1;
@@ -81,17 +81,17 @@ export function applyMagnet(
 }
 
 export function applyShuffle(s: GameState): StepResult {
-  const tops: SlotItem[] = [];
-  for (const c of s.cells) {
-    const top = c.stack[0];
-    if (top) tops.push(top);
-  }
-  const [shuffled, seed] = shuffleArr(tops, s.seed);
+  const pool = allItems(s.cells);
+  if (pool.length <= 1) return { state: s, fx: [] };
+  const [shuffled, seed] = shuffleWithSeed(pool, s.seed);
   const queue = [...shuffled];
   const cells = s.cells.map((c) => {
-    const cur = c.stack[0];
-    if (!cur) return c;
-    return { ...c, stack: [queue.shift() ?? cur, ...c.stack.slice(1)] };
+    const stack: Item[] = [];
+    for (const _slot of c.stack) {
+      const next = queue.shift();
+      if (next) stack.push(next);
+    }
+    return { ...c, stack };
   });
   return { state: { ...s, cells, seed }, fx: [{ kind: 'shuffle' }] };
 }

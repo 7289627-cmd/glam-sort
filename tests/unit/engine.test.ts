@@ -1,91 +1,80 @@
-import { expect, test } from 'vitest';
-import { CHARGE_MAX, initGame, step, TRAY_MAX } from '../../src/core/engine';
-import { allItems, buildBoard, levelSpec } from '../../src/core/levels';
-import { starChestReady } from '../../src/core/meta';
-import { defaultSave, parseSave } from '../../src/platform/save';
+import { describe, expect, it } from 'vitest';
+import { initGame, step, TRAY_MAX } from '../../src/core/engine';
+import { allItems, buildBoard, waveSpec } from '../../src/core/levels';
+import { runBarProgress, tierAt } from '../../src/core/meta';
+import type { GameState, ItemKind } from '../../src/core/types';
+import { defaultSave } from '../../src/platform/save';
 
-test('levels 1..12 across waves 1..3 spawn exact multiples of 3 and use 3x3 then big 4x4 grids', () => {
-  expect(levelSpec(1, 1).cols).toBe(3);
-  for (let lv = 2; lv <= 12; lv += 1) {
-    expect(levelSpec(lv, 1).cols).toBe(4);
-    expect(levelSpec(lv, 1).rows).toBe(4);
+function countKinds(items: readonly { kind: ItemKind }[]): Map<ItemKind, number> {
+  const m = new Map<ItemKind, number>();
+  for (const item of items) m.set(item.kind, (m.get(item.kind) ?? 0) + 1);
+  return m;
+}
+
+function fillTrayDistinct(s0: GameState): GameState {
+  let s = s0;
+  const seen = new Set<ItemKind>();
+  for (const c of s.cells) {
+    const top = c.stack[0];
+    if (!top || seen.has(top.kind)) continue;
+    seen.add(top.kind);
+    s = step(s, { type: 'pick', cellId: c.id }).state;
+    if (s.tray.length >= TRAY_MAX || s.modal.kind !== 'none') break;
   }
-  for (let lv = 1; lv <= 12; lv += 1) {
-    for (const w of [1, 2, 3] as const) {
-      const spec = levelSpec(lv, w);
-      const [cells] = buildBoard(spec, lv * 1337 + w, w);
-      const items = allItems(cells);
-      const counts = new Map<string, number>();
-      for (const it of items) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
-      expect(items.length).toBe(spec.triples * 3);
-      for (const [k, n] of counts) expect(n % 3, `L${lv}W${w} ${k}`).toBe(0);
+  return s;
+}
+
+describe('GLAM SORT! Block-Blast Endless Engine', () => {
+  it('starts straight on Wave 1 (3x3) and scales Wave 2-10 into Big 4x4 with solvable pinch boards', () => {
+    const g = initGame(defaultSave());
+    expect(g.modal.kind).toBe('none');
+    expect(g.spec.cols).toBe(3);
+    expect(g.cells.length).toBe(9);
+    expect(g.revivesLeft).toBe(1);
+    for (let w = 1; w <= 10; w += 1) {
+      const spec = waveSpec(w);
+      expect(spec.cols).toBe(w === 1 ? 3 : 4);
+      const [cells] = buildBoard(spec, w * 9973);
+      for (const [, n] of countKinds(allItems(cells))) expect(n % 3).toBe(0);
     }
-  }
-});
-
-test('Stage 1 tutorial blasts triple, fills charge bar to free magnet, and flows seamlessly to Wave 2', () => {
-  let s = step(initGame(defaultSave(), '2026-12-09'), { type: 'start' }).state;
-  for (let cid = 0; cid < 3; cid += 1) s = step(s, { type: 'pick', cellId: cid }).state;
-  expect(s.cleared).toBe(1);
-  expect(s.charge).toBe(1);
-
-  const startMag = s.save.charges.magnet;
-  let bonusFired = false;
-  for (let k = 0; k < CHARGE_MAX - 1; k += 1) {
-    const res = step(s, { type: 'booster', id: 'magnet', free: true });
-    s = res.state;
-    if (res.fx.some((e) => e.kind === 'bonusMagnet')) bonusFired = true;
-  }
-  expect(bonusFired).toBe(true);
-  expect(s.save.charges.magnet).toBe(startMag + 1);
-
-  s = step(s, { type: 'booster', id: 'magnet', free: true }).state;
-  expect(s.wave).toBe(2);
-  expect(s.modal.kind).toBe('none');
-});
-
-test('progression meta: shop themes, booster purchases, daily gift, 9-star chest, and win-streak buffs', () => {
-  let s = initGame({ ...defaultSave(), coins: 500, stars: { '1': 3, '2': 3, '3': 3 }, winStreak: 2 }, '2026-12-09');
-  expect(s.charge).toBe(2); // 2-win streak starts with 2 pre-filled charge pips!
-  expect(starChestReady(s.save)).toBe(true);
-
-  s = step(s, { type: 'openStarChest' }).state;
-  expect(s.modal.kind).toBe('chest');
-  expect(s.save.chestsClaimed).toBe(1);
-
-  s = step(s, { type: 'selectTheme', id: 'rose' }).state;
-  expect(s.save.theme).toBe('rose');
-  expect(s.save.unlockedThemes).toContain('rose');
-
-  const prevUndo = s.save.charges.undo;
-  s = step(s, { type: 'buyBooster', id: 'undo' }).state;
-  expect(s.save.charges.undo).toBe(prevUndo + 1);
-
-  s = step(s, { type: 'claimDaily' }).state;
-  expect(s.save.lastDailyDate).toBe('2026-12-09');
-  expect(s.save.dailyDay).toBe(2);
-  expect(TRAY_MAX).toBe(7);
-});
-
-test('save parser migrates v4/v5 cleanly and preserves v6 meta state', () => {
-  expect(parseSave(null).v).toBe(6);
-  expect(parseSave({ v: 5, level: 4, stars: { '1': 3 } }).stars['1']).toBe(3);
-  const ok = parseSave({
-    v: 6,
-    level: 5,
-    bestScore: 2400,
-    coins: 310,
-    winStreak: 3,
-    charges: { undo: 4, magnet: 1, shuffle: 0 },
-    stars: { '1': 3, '2': 2 },
-    theme: 'sapphire',
-    unlockedThemes: ['velvet', 'sapphire'],
-    chestsClaimed: 1,
-    dailyDay: 4,
-    lastDailyDate: '2026-12-09',
-    muted: true,
+    expect(waveSpec(5).pinchRatio).toBeGreaterThan(waveSpec(2).pinchRatio);
   });
-  expect(ok.theme).toBe('sapphire');
-  expect(ok.winStreak).toBe(3);
-  expect(ok.chestsClaimed).toBe(1);
+
+  it('grows the run bar, awards milestone booster, and seamlessly rolls Wave 1 into Big 4x4 Wave 2', () => {
+    let g: GameState = initGame(defaultSave());
+    let sawMilestone = false;
+    let sawWaveClear = false;
+    for (let i = 0; i < 6; i += 1) {
+      const r = step(g, { type: 'booster', id: 'magnet', free: true });
+      g = r.state;
+      if (r.fx.some((e) => e.kind === 'milestone')) sawMilestone = true;
+      if (r.fx.some((e) => e.kind === 'waveClear')) sawWaveClear = true;
+    }
+    expect(sawWaveClear).toBe(true);
+    expect(sawMilestone).toBe(true);
+    expect(g.spec.wave).toBe(2);
+    expect(g.spec.cols).toBe(4);
+    expect(g.cells.length).toBe(16);
+    expect(g.score).toBeGreaterThanOrEqual(tierAt(0).goal);
+    const bar = runBarProgress(g.score, g.tierIndex, g.runBestStart);
+    expect(bar.pct).toBeGreaterThanOrEqual(0);
+    expect(bar.pct).toBeLessThanOrEqual(100);
+  });
+});
+
+describe('GLAM SORT! Scarcity Revive', () => {
+  it('allows one rewarded revive per run then ends the run on second full tray', () => {
+    let g: GameState = initGame({ ...defaultSave(), bestScore: 1500 });
+    for (let k = 0; k < 28 && g.spec.wave < 4; k += 1) {
+      g = step(g, { type: 'booster', id: 'magnet', free: true }).state;
+    }
+    g = fillTrayDistinct(g);
+    expect(g.modal.kind).toBe('revive');
+    g = step(g, { type: 'revive' }).state;
+    expect(g.modal.kind).toBe('none');
+    expect(g.revivesLeft).toBe(0);
+    expect(g.tray.length).toBe(4);
+    g = fillTrayDistinct(g);
+    expect(g.modal.kind).toBe('gameover');
+  });
 });

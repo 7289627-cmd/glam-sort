@@ -1,56 +1,73 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 fs.mkdirSync('qa-artifacts', { recursive: true });
 
-test('GLAM SORT! Full-Screen Candy-Crush Saga World -> Shop/Daily -> Stage 1 -> Big 4x4 Stage 2 -> Progress', async ({
+async function assertAllImagesLoaded(page: Page): Promise<void> {
+  const broken = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('img'))
+      .filter((im) => !im.complete || im.naturalWidth === 0)
+      .map((im) => im.src),
+  );
+  expect(broken, 'zero broken images').toEqual([]);
+}
+
+async function triggerPinchRevive(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const qa = window.__QA__;
+    if (!qa) return;
+    while (qa.state().spec.wave < 4) qa.dispatch({ type: 'booster', id: 'magnet', free: true });
+    const seen = new Set<string>();
+    for (const c of qa.state().cells) {
+      const top = c.stack[0];
+      if (!top || seen.has(top.kind)) continue;
+      seen.add(top.kind);
+      qa.dispatch({ type: 'pick', cellId: c.id });
+      if (qa.state().modal.kind === 'revive') break;
+    }
+  });
+}
+
+test('Block-Blast Endless Flow: instant board -> growing bar -> Big 4x4 Wave 2 -> Near-Miss Revive', async ({
   page,
 }) => {
   const errs: string[] = [];
   page.on('pageerror', (e) => errs.push(e.message));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?qa=1');
-  await expect(page.locator('h1')).toHaveText('GLAM SORT!');
-  await expect(page.locator('.saga-screen')).toBeVisible();
-  await expect(page.locator('.m-node')).toHaveCount(12);
-  await page.screenshot({ path: 'qa-artifacts/v3-01-saga-world.png' });
-
-  // Open Daily Rewards -> claim Day 1 gift!
-  await page.locator('[data-act="openDaily"]').click();
-  await expect(page.locator('.day-grid')).toBeVisible();
-  await page.screenshot({ path: 'qa-artifacts/v3-01b-daily.png' });
-  await page.locator('[data-act="claimDaily"]').click();
-  await page.locator('[data-act="openMap"]').click();
-
-  // Open Boutique Shop -> verify themes & coin refills!
-  await page.locator('[data-act="openShop"]').click();
-  await expect(page.locator('.theme-grid')).toBeVisible();
-  await page.screenshot({ path: 'qa-artifacts/v3-01c-shop.png' });
-  await page.locator('[data-act="openMap"]').click();
-
-  // Play Stage 1 -> complete 3-wave stage -> advance to Big 4x4 Stage 2!
-  await page.locator('[data-act="start"]').click();
   await expect(page.locator('.cabinet.grid-3 .cell')).toHaveCount(9);
-  for (let i = 0; i < 3; i += 1) await page.locator('.item-btn.guide').first().click();
-  for (let k = 0; k < 23; k += 1) {
-    await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
-    await page.waitForTimeout(18);
-  }
-  await expect(page.locator('.pill-tag.win')).toContainText('STAGE 1 CLEAR');
+  await expect(page.locator('[data-run-bar]')).toBeVisible();
+  await assertAllImagesLoaded(page);
+  await page.screenshot({ path: 'qa-artifacts/v4-01-wave1-desktop.png' });
 
-  await page.locator('[data-act="nextLevel"]').click();
+  for (let i = 0; i < 3; i += 1) await page.locator('.item-btn.guide').first().click();
+  for (let k = 0; k < 5; k += 1) {
+    await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
+    await page.waitForTimeout(20);
+  }
   await expect(page.locator('.cabinet.grid-4 .cell')).toHaveCount(16);
-  await page.locator('[data-act="openMap"]').click();
-  await expect(page.locator('.m-node.done')).toHaveCount(1);
-  await expect(page.locator('.m-node.current .m-disc')).toHaveText('2');
-  await expect(page.locator('.streak-pill')).toContainText('1 WIN');
-  await page.screenshot({ path: 'qa-artifacts/v3-05-saga-progress.png' });
+  await expect(page.locator('[data-run-bar]')).toContainText('WAVE 2');
+  await page.waitForTimeout(320);
+  await assertAllImagesLoaded(page);
+  await page.screenshot({ path: 'qa-artifacts/v4-02-wave2-4x4.png' });
+
+  await page.locator('[data-act="openThemes"]').click();
+  await expect(page.locator('.theme-grid .theme-tile')).toHaveCount(6);
+  await page.waitForTimeout(260);
+  await page.screenshot({ path: 'qa-artifacts/v4-02b-themes.png' });
+  await page.locator('[data-act="resume"]').click();
+
+  await triggerPinchRevive(page);
+  await expect(page.locator('.pill-tag.warn')).toHaveText('TRAY FULL');
+  await page.waitForTimeout(260);
+  await page.screenshot({ path: 'qa-artifacts/v4-03-revive-modal.png' });
+  await page.locator('[data-act="reviveFree"], [data-act="reviveAd"]').first().click();
+  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
-test('multi-viewport fit sweep: Saga World + Big 4x4 board on phone (390x844), iPhone SE (375x667), split (900x560)', async ({
-  page,
-}) => {
+test('multi-viewport phone + split fit sweep: HUD + Growing Bar + Big 4x4 Board + Tactile Dock', async ({ page }) => {
   for (const [name, w, h] of [
     ['phone-390x844', 390, 844],
     ['se-375x667', 375, 667],
@@ -58,12 +75,17 @@ test('multi-viewport fit sweep: Saga World + Big 4x4 board on phone (390x844), i
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/?qa=1');
-    await expect(page.locator('.saga-dock')).toBeVisible();
-    await page.screenshot({ path: `qa-artifacts/v3-saga-${name}.png` });
-    await page.evaluate(() => window.__QA__?.dispatch({ type: 'nextLevel' }));
-    await expect(page.locator('.cabinet.grid-4')).toBeVisible();
+    await page.evaluate(() => {
+      const qa = window.__QA__;
+      if (!qa) return;
+      while (qa.state().spec.wave < 2) qa.dispatch({ type: 'booster', id: 'magnet', free: true });
+    });
+    await expect(page.locator('.cabinet.grid-4 .cell')).toHaveCount(16);
+    await page.waitForTimeout(320);
+    await assertAllImagesLoaded(page);
+    await page.screenshot({ path: `qa-artifacts/v4-fit-${name}.png` });
     const dock = await page.locator('.dock').boundingBox();
     expect(dock, `${name} dock`).not.toBeNull();
-    if (dock) expect(dock.y + dock.height, `${name} fits vertically`).toBeLessThanOrEqual(h + 2);
+    if (dock) expect(dock.y + dock.height, `${name} fits cleanly`).toBeLessThanOrEqual(h + 2);
   }
 });

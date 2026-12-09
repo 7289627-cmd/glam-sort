@@ -1,19 +1,8 @@
-import { CHARGE_MAX, COMBO_WINDOW, TRAY_MAX } from '../core/engine';
+import { COMBO_WINDOW, TRAY_MAX } from '../core/engine';
+import { runBarProgress } from '../core/meta';
 import type { BoosterId, Cell, GameState, ItemKind } from '../core/types';
-import { renderSagaMap } from './map';
+import { ICON } from './icons';
 import { renderOverlayModal } from './modals';
-
-const svg = (d: string): string => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const IC = {
-  vol: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/>'),
-  mute: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>'),
-  pause: svg('<path d="M8 5v14M16 5v14"/>'),
-  map: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6zM9 4v14M15 6v14"/>'),
-  play: svg('<polygon points="7,5 19,12 7,19" fill="currentColor" stroke="none"/>'),
-} as const;
-
-const icon3d = (name: string, cls = 'ic3d'): string =>
-  `<img class="${cls}" src="./ui/${name}.webp" alt="" draggable="false" />`;
 
 function pairKindsOf(s: GameState): ReadonlySet<ItemKind> {
   const counts = new Map<ItemKind, number>();
@@ -43,7 +32,7 @@ function idleHintKind(s: GameState, guide: boolean): ItemKind | null {
 type CellCtx = Readonly<{ guide: boolean; pairs: ReadonlySet<ItemKind>; idle: ItemKind | null }>;
 
 function cellAccent(c: Cell, kind: ItemKind, x: CellCtx): readonly [string, string] {
-  if (x.guide && c.id < 3 && kind === 'latte') return [' guide', '<span class="tap-tag">TAP!</span>'];
+  if (x.guide && c.id < 3 && kind === 'latte') return [' guide', '<span class="tap-tag">TAP</span>'];
   if (x.pairs.has(kind)) return [' pair-glow', ''];
   return [x.idle === kind ? ' idle-hint' : '', ''];
 }
@@ -66,31 +55,56 @@ function renderTray(s: GameState, pairs: ReadonlySet<ItemKind>): string {
     const cls = `tray-slot${it ? ' filled' : ''}${it && pairs.has(it.kind) ? ' pair-ready' : ''}`;
     return `<div class="${cls}" data-tray="${i}">${it ? `<img src="./items/${it.kind}.webp" alt="${it.kind}" draggable="false" />` : ''}</div>`;
   }).join('');
-  return `<div class="tray-wrap${danger ? ' danger' : ''}">${danger ? '<div class="danger-pill">1 SLOT LEFT!</div>' : ''}<div class="tray-slots">${cells}</div></div>`;
+  return `<div class="tray-wrap${danger ? ' danger' : ''}">${danger ? '<div class="danger-pill">1 SLOT LEFT</div>' : ''}<div class="tray-slots">${cells}</div></div>`;
 }
 
 function boosterBadge(n: number, canAd: boolean): string {
   if (n > 0) return `<b class="b-cnt">${n}</b>`;
-  return canAd ? `<b class="b-ad">${IC.play} AD</b>` : '<b class="b-cnt">0</b>';
+  return canAd ? `<b class="b-ad">${ICON.play}AD</b>` : '<b class="b-cnt">0</b>';
 }
 
 function renderBoosters(s: GameState, canAd: boolean): string {
-  const list: readonly [BoosterId, string, string][] = [
-    ['undo', 'Undo', 'sky'],
-    ['magnet', 'Magnet', 'pink'],
-    ['shuffle', 'Shuffle', 'mint'],
+  const list: readonly [BoosterId, string, string, string][] = [
+    ['undo', 'Undo', 'sky', ICON.undo],
+    ['magnet', 'Magnet', 'pink', ICON.magnet],
+    ['shuffle', 'Shuffle', 'mint', ICON.shuffle],
   ];
   return `<div class="booster-bar">${list
-    .map(([id, label, tone]) => {
-      const n = s.save.charges[id];
-      return `<button class="b-btn ${tone}${n === 0 && canAd ? ' ad-ready' : ''}" data-act="booster" data-arg="${id}">${icon3d(id, 'b-ico')}<span>${label}</span>${boosterBadge(n, canAd)}</button>`;
+    .map(([id, label, tone, ic]) => {
+      const n = s.charges[id];
+      return `<button class="b-btn ${tone}${n === 0 && canAd ? ' ad-ready' : ''}" data-act="booster" data-arg="${id}">${ic}<span class="b-lbl">${label}</span>${boosterBadge(n, canAd)}</button>`;
     })
     .join('')}</div>`;
+}
+
+function renderRunBar(s: GameState, shownScore: number): string {
+  const bar = runBarProgress(Math.round(shownScore), s.tierIndex, s.runBestStart);
+  const comboTag = s.combo >= 2 ? `<span class="bar-badge combo">${ICON.bolt}×${s.combo}</span>` : '';
+  let right = bar.nextGoal.toLocaleString();
+  if (bar.beatingBest) right = 'NEW BEST!';
+  else if (bar.toBest > 0 && bar.toBest <= 1500) right = `${bar.toBest.toLocaleString()} TO BEST`;
+  const pin =
+    bar.bestPinPct !== null ? `<i class="best-pin" style="left:${bar.bestPinPct}%" title="Best Score"></i>` : '';
+  return `<div class="run-bar-wrap${bar.beatingBest ? ' record' : ''}" data-run-bar>
+    <div class="run-bar-head">
+      <div class="bar-left"><span class="bar-badge">WAVE ${s.spec.wave} · ${bar.tierName}</span>${comboTag}</div>
+      <span class="bar-goal${bar.beatingBest ? ' gold' : ''}" data-bar-goal>${right}</span>
+    </div>
+    <div class="run-track">
+      <div class="run-fill" data-run-fill style="width:${bar.pct.toFixed(1)}%"></div>
+      ${pin}
+    </div>
+  </div>`;
 }
 
 export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number): void {
   const sc = root.querySelector('[data-score]');
   if (sc) sc.textContent = Math.round(shownScore).toLocaleString();
+  const fill = root.querySelector('[data-run-fill]');
+  if (fill instanceof HTMLElement) {
+    const bar = runBarProgress(Math.round(shownScore), s.tierIndex, s.runBestStart);
+    fill.style.width = `${bar.pct.toFixed(1)}%`;
+  }
   const fuse = root.querySelector('[data-fuse]');
   if (fuse instanceof HTMLElement) {
     const pct = s.combo >= 2 ? Math.max(0, Math.min(100, (s.comboLeft / COMBO_WINDOW) * 100)) : 0;
@@ -98,41 +112,25 @@ export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number
   }
 }
 
-function renderStreakStrip(s: GameState, hot: boolean): string {
-  const stageTxt = s.dailyMode ? 'DAILY 4×4' : `STAGE ${s.spec.level} · ${s.wave}/3`;
-  const left =
-    s.combo >= 2
-      ? `<div class="combo-chip${hot ? ' hot' : ''}">${icon3d('fire')}<span>COMBO ×${s.combo}</span><i class="fuse"><b data-fuse style="width:${Math.round((s.comboLeft / COMBO_WINDOW) * 100)}%"></b></i></div>`
-      : `<button class="lv-chip" data-act="openMap" aria-label="Stage Map">${IC.map} ${stageTxt}</button>`;
-  const pips = Array.from({ length: CHARGE_MAX }, (_, i) => `<i class="pip${i < s.charge ? ' on' : ''}"></i>`).join('');
-  return `<div class="sub-strip">${left}<div class="charge-wrap" title="Fill for Free Magnet">${icon3d('magnet', 'ch-ico')}<div class="pips">${pips}</div><span class="wave-cnt">${s.cleared}/${s.totalTriples}</span></div></div>`;
-}
-
-const isMapOverlay = (k: GameState['modal']['kind']): boolean =>
-  k === 'map' || k === 'shop' || k === 'daily' || k === 'chest';
-
 export function renderApp(s: GameState, canAd: boolean, shownScore: number): string {
-  const muteIc = s.save.muted ? IC.mute : IC.vol;
-  if (isMapOverlay(s.modal.kind)) {
-    return `${renderSagaMap(s, IC.play, muteIc)}${renderOverlayModal(s, canAd, IC.play)}`;
-  }
-  const guide = !s.dailyMode && s.spec.level === 1 && s.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
+  const guide = s.spec.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
   const hot = s.combo >= 3;
   const pairs = pairKindsOf(s);
   const ctx: CellCtx = { guide, pairs, idle: idleHintKind(s, guide) };
+  const bestShown = Math.max(s.save.bestScore, Math.round(shownScore));
   return `<div class="shell theme-${s.save.theme}${hot ? ' fever' : ''}">
+    <h1 class="sr-only">GLAM SORT!</h1>
     <header class="hud-top">
-      <div class="stat-pill best">${icon3d('star')}<span>${Math.max(s.save.bestScore, s.score).toLocaleString()}</span></div>
+      <div class="best-pill" title="Best Score">${ICON.crown}<span>${bestShown.toLocaleString()}</span></div>
       <div class="score-hero"><b data-score>${Math.round(shownScore).toLocaleString()}</b></div>
       <div class="hud-right">
-        <div class="stat-pill coins" data-coins>${icon3d('coin')}<span>${s.save.coins}</span></div>
-        <button class="round-btn" data-act="mute" aria-label="Mute">${muteIc}</button>
-        <button class="round-btn" data-act="pause" aria-label="Pause">${IC.pause}</button>
+        <button class="icon-btn" data-act="openThemes" aria-label="Themes">${ICON.palette}</button>
+        <button class="icon-btn" data-act="mute" aria-label="Sound">${s.save.muted ? ICON.mute : ICON.vol}</button>
+        <button class="icon-btn" data-act="pause" aria-label="Pause">${ICON.pause}</button>
       </div>
     </header>
-    ${renderStreakStrip(s, hot)}
+    ${renderRunBar(s, shownScore)}
     <main class="cabinet grid-${s.spec.cols}">${s.cells.map((c) => renderCell(c, ctx)).join('')}</main>
     <footer class="dock">${renderTray(s, pairs)}${renderBoosters(s, canAd)}</footer>
-    ${renderOverlayModal(s, canAd, IC.play)}
-  </div>`;
+  </div>${renderOverlayModal(s, canAd)}`;
 }

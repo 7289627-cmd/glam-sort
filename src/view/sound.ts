@@ -226,25 +226,25 @@ const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
     play({ clip: 'sparkle', semi: 5, gain: 0.44 });
     play({ clip: 'marimba-c5', semi: 7, gain: 0.35, delay: 0.03 });
   },
-  bonusMagnet: () => {
-    play({ clip: 'sparkle', semi: 9, gain: 0.55 });
+  milestone: () => {
+    play({ clip: 'sparkle', semi: 9, gain: 0.56 });
     play({ clip: 'marimba-c5', semi: 12, gain: 0.48, delay: 0.05 });
+    playPreppyVoice(false, 0.14);
   },
-  boardClear: () => {
-    play({ clip: 'win', semi: 2, gain: 0.75 });
-    playPreppyVoice(true, 0.15);
+  newBest: () => {
+    play({ clip: 'win', semi: 3, gain: 0.85 });
+    playPreppyVoice(true, 0.18);
+  },
+  waveClear: () => {
+    play({ clip: 'win', semi: 1, gain: 0.78 });
+    playPreppyVoice(true, 0.16);
   },
   shuffle: () => play({ clip: 'shuffle', gain: 0.78 }),
   reveal: () => play({ clip: 'sparkle', semi: 2, gain: 0.3 }),
   undo: () => play({ clip: 'undo', gain: 0.72 }),
-  win: () => {
-    play({ clip: 'win', gain: 0.9 });
-    playPreppyVoice(true, 0.25);
-  },
   warn: () => play({ clip: 'warn', gain: 0.7 }),
   fail: () => play({ clip: 'fail', gain: 0.8 }),
 };
-
-export function playFxSound(ev: FxEvent): void {
+export const playFxSound = (ev: FxEvent): void => {
   if (!isAudioMuted()) FX_PLAY[ev.kind](ev);
-}
+};

@@ -1,52 +1,37 @@
 import { findTriple, insertGrouped, returnItemToCells, runBooster } from './boosters';
-import { allItems, buildBoard, DAILY_SPEC, levelSpec } from './levels';
-import {
-  dateSeed,
-  finishStage,
-  handleBuyBooster,
-  handleClaimDaily,
-  handleDoubleChest,
-  handleOpenStarChest,
-  handleSelectTheme,
-  streakCoinMult,
-  streakStartCharge,
-} from './meta';
-import type { Action, BoosterId, Cell, FxEvent, GameState, ItemKind, SaveState, StepResult } from './types';
+import { allItems, buildBoard, waveSpec } from './levels';
+import { themeUnlocked, tierAt, tierIndexForScore } from './meta';
+import type { Action, BoosterId, Cell, Charges, FxEvent, GameState, ItemKind, SaveState, StepResult } from './types';
 
 export const TRAY_MAX = 7;
-export const COMBO_WINDOW = 7.0;
-export const CHARGE_MAX = 5;
+export const COMBO_WINDOW = 6.5;
 const AD_COOLDOWN = 150;
+const START_CHARGES: Charges = { undo: 1, magnet: 1, shuffle: 1 };
 
 const stay = (state: GameState, fx: readonly FxEvent[] = []): StepResult => ({ state, fx });
 
-function loadBoard(
-  save: SaveState,
-  level: number,
-  wave: 1 | 2 | 3,
-  opts: Readonly<{ showMap?: boolean; daily?: boolean; today: string }>,
-): GameState {
-  const dailyMode = opts.daily === true;
-  const spec = dailyMode ? DAILY_SPEC : levelSpec(level, wave);
-  const seed = dailyMode ? dateSeed(opts.today) : ((level * 3 + wave) * 2654435761) >>> 0;
-  const [cells, s1, nextUid] = buildBoard(spec, seed, dailyMode ? 1 : wave);
+function loadWave(save: SaveState, wave: number, runSeed: number): GameState {
+  const spec = waveSpec(wave);
+  const rawSeed = (runSeed ^ (wave * 2654435761)) >>> 0;
+  const seed = rawSeed > 0 ? rawSeed : 1;
+  const [cells, s1, nextUid] = buildBoard(spec, seed);
   return {
     save,
     spec,
-    wave: dailyMode ? 3 : wave,
-    dailyMode,
-    today: opts.today,
     cells,
     tray: [],
+    charges: START_CHARGES,
     score: 0,
+    runBestStart: save.bestScore,
+    beatBestThisRun: false,
+    tierIndex: 0,
     combo: 0,
     comboLeft: 0,
-    charge: streakStartCharge(save.winStreak),
     idleSec: 0,
     cleared: 0,
     totalTriples: spec.triples,
-    revived: false,
-    modal: opts.showMap === true ? { kind: 'map' } : { kind: 'none' },
+    revivesLeft: 1,
+    modal: { kind: 'none' },
     adPlaying: false,
     adCooldown: 0,
     seed: s1,
@@ -54,32 +39,52 @@ function loadBoard(
   };
 }
 
-export const initGame = (save: SaveState, today = '2026-01-01'): GameState =>
-  loadBoard(save, save.level, 1, { showMap: true, today });
+export const initGame = (save: SaveState, runSeed = 104729): GameState => loadWave(save, 1, runSeed);
 export const isActivePlay = (s: GameState): boolean => s.modal.kind === 'none' && !s.adPlaying;
 
-function applyCharge(save: SaveState, charge: number, fx: FxEvent[]): readonly [SaveState, number] {
-  if (charge < CHARGE_MAX) return [save, charge];
-  fx.push({ kind: 'bonusMagnet' });
-  const charges = { ...save.charges, magnet: save.charges.magnet + 1 };
-  return [{ ...save, charges }, charge - CHARGE_MAX];
+function applyScoreRewards(s: GameState, score: number, fx: FxEvent[]): GameState {
+  const newBest = !s.beatBestThisRun && s.runBestStart > 0 && score > s.runBestStart;
+  if (newBest) fx.push({ kind: 'newBest' });
+  const nextTier = tierIndexForScore(score);
+  let charges = s.charges;
+  for (let i = s.tierIndex; i < nextTier; i += 1) {
+    const t = tierAt(i);
+    charges = { ...charges, [t.reward]: charges[t.reward] + 1 };
+    fx.push({ kind: 'milestone', tier: t.name, booster: t.reward });
+  }
+  const save: SaveState = {
+    ...s.save,
+    bestScore: Math.max(s.save.bestScore, score),
+    bestWave: Math.max(s.save.bestWave, s.spec.wave),
+  };
+  return {
+    ...s,
+    save,
+    charges,
+    score,
+    tierIndex: nextTier,
+    beatBestThisRun: s.beatBestThisRun || newBest,
+  };
 }
 
-function nextWave(s: GameState, fx: FxEvent[]): StepResult {
-  const w: 2 | 3 = s.wave === 1 ? 2 : 3;
-  const score = s.score + 250;
-  const save: SaveState = { ...s.save, bestScore: Math.max(s.save.bestScore, score), coins: s.save.coins + 25 };
-  const fresh = loadBoard(save, s.spec.level, w, { today: s.today });
-  fx.push({ kind: 'boardClear', wave: s.wave, pts: 250 });
+function advanceWave(s: GameState, fx: FxEvent[]): StepResult {
+  const wavePts = 200 + s.spec.wave * 60;
+  const scored = applyScoreRewards(s, s.score + wavePts, fx);
+  const nextWave = s.spec.wave + 1;
+  const fresh = loadWave({ ...scored.save, bestWave: Math.max(scored.save.bestWave, nextWave) }, nextWave, s.seed);
+  fx.push({ kind: 'waveClear', wave: s.spec.wave, pts: wavePts });
   return stay(
     {
       ...fresh,
-      score,
-      combo: s.combo,
+      charges: scored.charges,
+      score: scored.score,
+      runBestStart: scored.runBestStart,
+      beatBestThisRun: scored.beatBestThisRun,
+      tierIndex: scored.tierIndex,
+      combo: scored.combo,
       comboLeft: COMBO_WINDOW,
-      charge: Math.max(s.charge, streakStartCharge(save.winStreak)),
-      revived: s.revived,
-      adCooldown: s.adCooldown,
+      revivesLeft: scored.revivesLeft,
+      adCooldown: scored.adCooldown,
     },
     fx,
   );
@@ -89,27 +94,19 @@ function resolveAfterMatch(s: GameState, kind: ItemKind, slots: readonly number[
   const combo = s.combo + 1;
   const mult = Math.min(8, combo);
   const pts = 60 * mult;
-  const coins = Math.round((8 + mult * 3) * streakCoinMult(s.save.winStreak));
-  const score = s.score + pts;
-  const baseSave: SaveState = { ...s.save, bestScore: Math.max(s.save.bestScore, score), coins: s.save.coins + coins };
-  const [save, charge] = applyCharge(baseSave, s.charge + 1, fx);
   const tray = s.tray.filter((_, i) => !slots.includes(i));
-  const next: GameState = {
-    ...s,
-    save,
-    tray,
-    score,
-    combo,
-    comboLeft: COMBO_WINDOW,
-    charge,
-    cleared: s.cleared + 1,
-    idleSec: 0,
-  };
-  fx.push({ kind: 'pop', item: kind, slots, combo, pts, coins });
-  if (allItems(s.cells).length === 0 && tray.length === 0) {
-    return !s.dailyMode && s.wave < 3 ? nextWave(next, fx) : finishStage(next, s.save.bestScore, fx);
-  }
+  const base: GameState = { ...s, tray, combo, comboLeft: COMBO_WINDOW, cleared: s.cleared + 1, idleSec: 0 };
+  const next = applyScoreRewards(base, s.score + pts, fx);
+  fx.push({ kind: 'pop', item: kind, slots, combo, pts });
+  if (allItems(next.cells).length === 0 && next.tray.length === 0) return advanceWave(next, fx);
   return stay(next, fx);
+}
+
+function failModal(s: GameState): GameState['modal'] {
+  const toBest = s.runBestStart > s.score ? s.runBestStart - s.score : 0;
+  const beatingBest = s.runBestStart > 0 && s.score > s.runBestStart;
+  if (s.revivesLeft > 0) return { kind: 'revive', toBest, beatingBest };
+  return { kind: 'gameover', isNewBest: s.score > s.runBestStart && s.score > 0, toBest };
 }
 
 function finalizePick(next: GameState, fx: FxEvent[]): StepResult {
@@ -117,7 +114,7 @@ function finalizePick(next: GameState, fx: FxEvent[]): StepResult {
   if (triple) return resolveAfterMatch(next, triple[0], triple[1], fx);
   if (next.tray.length >= TRAY_MAX) {
     fx.push({ kind: 'fail' });
-    return stay({ ...next, modal: { kind: 'revive' } }, fx);
+    return stay({ ...next, modal: failModal(next) }, fx);
   }
   if (next.tray.length === TRAY_MAX - 1) fx.push({ kind: 'warn' });
   return stay(next, fx);
@@ -133,59 +130,40 @@ function handlePick(s: GameState, cellId: number): StepResult {
   const [tray, toSlot] = insertGrouped(s.tray, { uid: item.uid, kind: item.kind, fromCell: cellId });
   const pair = tray.filter((t) => t.kind === item.kind).length === 2;
   const fx: FxEvent[] = [{ kind: 'fly', item: item.kind, fromCell: cellId, toSlot, pair }];
-  let score = s.score;
-  let save = s.save;
+  let next: GameState = { ...s, cells, tray, idleSec: 0 };
   if (rest.length > 0) fx.push({ kind: 'reveal', cellId });
   else {
-    score += 50;
-    save = { ...save, bestScore: Math.max(save.bestScore, score), coins: save.coins + 5 };
+    next = applyScoreRewards(next, next.score + 50, fx);
     fx.push({ kind: 'cellClear', cellId });
   }
-  return finalizePick({ ...s, save, cells, tray, score, idleSec: 0 }, fx);
+  return finalizePick(next, fx);
 }
 
 function handleBooster(s: GameState, id: BoosterId, free: boolean): StepResult {
-  if (!isActivePlay(s) || (!free && s.save.charges[id] <= 0)) return stay(s);
+  if (!isActivePlay(s) || (!free && s.charges[id] <= 0)) return stay(s);
   const res = runBooster({ ...s, idleSec: 0 }, id, resolveAfterMatch);
   if (!res) return stay(s);
   if (free) return res;
-  const charges = { ...res.state.save.charges, [id]: Math.max(0, res.state.save.charges[id] - 1) };
-  return { ...res, state: { ...res.state, save: { ...res.state.save, charges } } };
+  const charges = { ...res.state.charges, [id]: Math.max(0, res.state.charges[id] - 1) };
+  return { ...res, state: { ...res.state, charges } };
 }
 
 function handleRevive(s: GameState): StepResult {
-  if (s.modal.kind !== 'revive') return stay(s);
+  if (s.modal.kind !== 'revive' || s.revivesLeft <= 0) return stay(s);
   const rescued = s.tray.slice(-3);
   const tray = s.tray.slice(0, Math.max(0, s.tray.length - 3));
   let cells: readonly Cell[] = s.cells;
   for (const t of rescued) cells = returnItemToCells(cells, t);
-  return stay({ ...s, cells, tray, revived: true, idleSec: 0, modal: { kind: 'none' } }, [{ kind: 'undo' }]);
+  return stay({ ...s, cells, tray, revivesLeft: s.revivesLeft - 1, idleSec: 0, modal: { kind: 'none' } }, [
+    { kind: 'undo' },
+  ]);
 }
 
 function handleRestart(s: GameState): StepResult {
-  const save = s.modal.kind === 'revive' ? { ...s.save, winStreak: 0 } : s.save;
-  const lv = s.spec.level > 0 ? s.spec.level : s.save.level;
-  return stay(loadBoard(save, lv, 1, { daily: s.dailyMode, today: s.today }));
-}
-
-const canResumeFresh = (s: GameState, target: number): boolean =>
-  !s.dailyMode && target === s.spec.level && s.wave === 1 && s.cleared === 0 && s.tray.length === 0;
-
-function handleStart(s: GameState, level?: number, daily?: boolean): StepResult {
-  if (daily === true) return stay(loadBoard(s.save, s.save.level, 1, { daily: true, today: s.today }));
-  const valid = level !== undefined && level >= 1 && level <= s.save.level;
-  const target = valid ? level : s.save.level;
-  if (canResumeFresh(s, target)) return stay({ ...s, modal: { kind: 'none' }, idleSec: 0 });
-  return stay(loadBoard(s.save, target, 1, { today: s.today }));
-}
-
-function handleNextLevel(s: GameState): StepResult {
-  const wantAd = !s.dailyMode && s.spec.level >= 2 && s.adCooldown <= 0;
-  const nextLv = s.dailyMode ? s.save.level : s.spec.level + 1;
-  const next = loadBoard(s.save, nextLv, 1, { today: s.today });
-  return wantAd
-    ? { state: { ...next, score: s.score, adCooldown: AD_COOLDOWN }, fx: [], ad: 'midgame' }
-    : stay({ ...next, score: s.score });
+  const wantAd = s.spec.wave >= 2 && s.adCooldown <= 0;
+  const save: SaveState = { ...s.save, runs: s.save.runs + 1 };
+  const fresh = loadWave(save, 1, (s.seed + 7919) >>> 0);
+  return wantAd ? { state: { ...fresh, adCooldown: AD_COOLDOWN }, fx: [], ad: 'midgame' } : stay(fresh);
 }
 
 function handleTick(s: GameState, dt: number): StepResult {
@@ -203,24 +181,20 @@ function handleTick(s: GameState, dt: number): StepResult {
 
 const HANDLERS: Readonly<Record<Action['type'], (s: GameState, a: Action) => StepResult>> = {
   tick: (s, a) => (a.type === 'tick' ? handleTick(s, a.dt) : stay(s)),
-  start: (s, a) => (a.type === 'start' ? handleStart(s, a.level, a.daily) : stay(s)),
-  openModal: (s, a) => (a.type === 'openModal' ? stay({ ...s, modal: { kind: a.kind } }) : stay(s)),
   pick: (s, a) => (a.type === 'pick' ? handlePick(s, a.cellId) : stay(s)),
   booster: (s, a) => (a.type === 'booster' ? handleBooster(s, a.id, a.free === true) : stay(s)),
-  buyBooster: (s, a) => (a.type === 'buyBooster' ? handleBuyBooster(s, a.id) : stay(s)),
-  selectTheme: (s, a) => (a.type === 'selectTheme' ? handleSelectTheme(s, a.id) : stay(s)),
-  openStarChest: (s) => handleOpenStarChest(s),
-  doubleChest: (s) => handleDoubleChest(s),
-  claimDaily: (s, a) => (a.type === 'claimDaily' ? handleClaimDaily(s, a.doubled === true) : stay(s)),
   revive: (s) => handleRevive(s),
-  doubleCoins: (s) => {
-    if (s.modal.kind !== 'win' || s.modal.doubled) return stay(s);
-    const save = { ...s.save, coins: s.save.coins + s.modal.coins };
-    return stay({ ...s, save, modal: { ...s.modal, coins: s.modal.coins * 2, doubled: true } }, [{ kind: 'win' }]);
+  giveUp: (s) => {
+    const toBest = s.runBestStart > s.score ? s.runBestStart - s.score : 0;
+    const isNewBest = s.score > s.runBestStart && s.score > 0;
+    return stay({ ...s, modal: { kind: 'gameover', isNewBest, toBest } });
   },
-  nextLevel: (s) => handleNextLevel(s),
   restart: (s) => handleRestart(s),
-  pause: (s, a) => (a.type === 'pause' ? stay({ ...s, modal: a.on ? { kind: 'pause' } : { kind: 'none' } }) : stay(s)),
+  openModal: (s, a) => (a.type === 'openModal' ? stay({ ...s, modal: { kind: a.kind } }) : stay(s)),
+  selectTheme: (s, a) => {
+    if (a.type !== 'selectTheme' || !themeUnlocked(s.save, a.id)) return stay(s);
+    return stay({ ...s, save: { ...s.save, theme: a.id } });
+  },
   mute: (s) => stay({ ...s, save: { ...s.save, muted: !s.save.muted } }),
   ad: (s, a) => (a.type === 'ad' ? stay({ ...s, adPlaying: a.playing }) : stay(s)),
 };
