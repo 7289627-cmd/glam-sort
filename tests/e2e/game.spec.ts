@@ -105,5 +105,12 @@ test('multi-viewport phone + split fit sweep: Title + Big 4x4 Board + Studio Boo
     const dock = await page.locator('.dock').boundingBox();
     expect(dock, `${name} dock`).not.toBeNull();
     if (dock) expect(dock.y + dock.height, `${name} fits cleanly`).toBeLessThanOrEqual(h + 2);
+    const wrap = await page.locator('[data-tray-wrap]').boundingBox();
+    const lastSlot = await page.locator('[data-tray="6"]').boundingBox();
+    if (wrap && lastSlot) {
+      expect(lastSlot.x + lastSlot.width, `${name} 7th tray slot inside border`).toBeLessThanOrEqual(
+        wrap.x + wrap.width,
+      );
+    }
   }
 });
