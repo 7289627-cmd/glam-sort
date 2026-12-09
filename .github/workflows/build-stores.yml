@@ -42,8 +42,8 @@ jobs:
       - name: Build mobile web bundle & sync Android
         env:
           VITE_ADMOB_TESTING: ${{ inputs.admob_testing }}
-          VITE_ADMOB_INTERSTITIAL_ANDROID: ${{ secrets.VITE_ADMOB_INTERSTITIAL_ANDROID }}
-          VITE_ADMOB_REWARDED_ANDROID: ${{ secrets.VITE_ADMOB_REWARDED_ANDROID }}
+          VITE_ADMOB_INTERSTITIAL_ANDROID: ${{ secrets.VITE_ADMOB_INTERSTITIAL_ANDROID || 'ca-app-pub-7995698985657421/2941920039' }}
+          VITE_ADMOB_REWARDED_ANDROID: ${{ secrets.VITE_ADMOB_REWARDED_ANDROID || 'ca-app-pub-7995698985657421/8002675028' }}
         run: npm run build:mobile && npx cap sync android
       - name: Inject production Android AdMob App ID (if secret provided)
         if: ${{ secrets.ADMOB_ANDROID_APP_ID != '' }}
@@ -81,8 +81,8 @@ jobs:
       - name: Build mobile web bundle & sync iOS
         env:
           VITE_ADMOB_TESTING: ${{ inputs.admob_testing }}
-          VITE_ADMOB_INTERSTITIAL_IOS: ${{ secrets.VITE_ADMOB_INTERSTITIAL_IOS }}
-          VITE_ADMOB_REWARDED_IOS: ${{ secrets.VITE_ADMOB_REWARDED_IOS }}
+          VITE_ADMOB_INTERSTITIAL_IOS: ${{ secrets.VITE_ADMOB_INTERSTITIAL_IOS || 'ca-app-pub-7995698985657421/6689593351' }}
+          VITE_ADMOB_REWARDED_IOS: ${{ secrets.VITE_ADMOB_REWARDED_IOS || 'ca-app-pub-7995698985657421/6400276751' }}
         run: npm run build:mobile && npx cap sync ios
       - name: Inject production iOS AdMob App ID (if secret provided)
         if: ${{ secrets.ADMOB_IOS_APP_ID != '' }}
