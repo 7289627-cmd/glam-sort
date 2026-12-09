@@ -9,13 +9,15 @@ export const setImgSrc = (img: HTMLImageElement, src: string, alt: string): void
   img.hidden = false;
 };
 
-function cellSkeleton(id: number): string {
-  const delay = (id * 0.29).toFixed(2);
-  return `<div class="cell" data-cell-box="${id}" data-sig=""><div class="cell-glow" style="--d:${delay}s"></div><i class="depth-badge" hidden></i><img class="peek-one" alt="" draggable="false" hidden /><button class="slot item-btn" style="--d:${delay}s;--i:${id}" data-act="pick" data-cell="${id}"><span class="tap-tag" hidden>TAP</span><img class="item-img" alt="" draggable="false" /></button><div class="shelf-lip"></div></div>`;
+function cellSkeleton(id: number, cols: 3 | 4): string {
+  const row = Math.floor(id / cols);
+  const col = id % cols;
+  const delay = ((row + col) * 0.42).toFixed(2);
+  return `<div class="cell" data-cell-box="${id}" data-sig=""><div class="cell-glow" style="--d:${delay}s"></div><div class="cell-sheen"></div><i class="depth-badge" hidden></i><img class="peek-one" alt="" draggable="false" hidden /><button class="slot item-btn" style="--d:${delay}s;--i:${id}" data-act="pick" data-cell="${id}"><span class="tap-tag" hidden>TAP</span><img class="item-img" alt="" draggable="false" /></button><div class="shelf-lip"></div></div>`;
 }
 
 export function shellSkeleton(cols: 3 | 4): string {
-  const cells = Array.from({ length: cols * cols }, (_, i) => cellSkeleton(i)).join('');
+  const cells = Array.from({ length: cols * cols }, (_, i) => cellSkeleton(i, cols)).join('');
   const slots = Array.from(
     { length: TRAY_MAX },
     (_, i) => `<div class="tray-slot" data-tray="${i}" data-tsig=""><img alt="" draggable="false" hidden /></div>`,

@@ -188,10 +188,8 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
 export function emitCellSparkle(cellId: number): void {
   const pt = centerOf(`[data-cell="${cellId}"]`);
   if (!pt) return;
-  for (let i = 0; i < 6; i += 1) {
-    const a = (Math.PI * 2 * i) / 6;
-    amb.addTrailGlint(pt[0] + Math.cos(a) * 24, pt[1] + Math.sin(a) * 24);
-  }
+  amb.addTrailGlint(pt[0] - 16, pt[1] - 18);
+  amb.addTrailGlint(pt[0] + 18, pt[1] - 10);
 }
 
 export function emitFx(events: readonly FxEvent[]): void {

@@ -30,7 +30,7 @@ let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
 let lastWaveSig = '';
 let shownScore = 0;
-let spinTimer = 1.8;
+let spinTimer = 2.8;
 let spinCursor = 0;
 
 function renderKey(s: GameState): string {
@@ -59,20 +59,31 @@ function pulseClass(sel: string, cls: string, ms: number): void {
   window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
-function triggerPassiveSpin(): void {
-  if (!uiRoot || !isActivePlay(state)) return;
-  const activeCells = state.cells.filter((c) => c.stack.length > 0);
-  if (activeCells.length === 0) return;
-  spinCursor = (spinCursor + 5) % activeCells.length;
-  const chosen = activeCells[spinCursor];
-  if (!chosen) return;
-  const btn = uiRoot.querySelector(`[data-cell="${chosen.id}"]`);
-  if (!(btn instanceof HTMLElement) || btn.classList.contains('guide') || btn.classList.contains('pair-glow')) return;
-  btn.classList.remove('ambient-spin');
-  btn.getBoundingClientRect();
-  btn.classList.add('ambient-spin');
-  emitCellSparkle(chosen.id);
-  window.setTimeout(() => btn.classList.remove('ambient-spin'), 920);
+function nextGlintCellId(): number | null {
+  if (!uiRoot || !isActivePlay(state)) return null;
+  const active = state.cells.filter((c) => c.stack.length > 0);
+  if (active.length === 0) return null;
+  spinCursor = (spinCursor + 5) % active.length;
+  return active[spinCursor]?.id ?? null;
+}
+
+function triggerPassiveGlint(): void {
+  const id = nextGlintCellId();
+  if (id === null || !uiRoot) return;
+  const box = uiRoot.querySelector(`[data-cell-box="${id}"]`);
+  const btn = uiRoot.querySelector(`[data-cell="${id}"]`);
+  if (!(box instanceof HTMLElement) || !(btn instanceof HTMLElement)) return;
+  if (btn.classList.contains('guide') || btn.classList.contains('pair-glow')) return;
+  box.classList.remove('glint-on');
+  btn.classList.remove('ambient-hop');
+  box.getBoundingClientRect();
+  box.classList.add('glint-on');
+  btn.classList.add('ambient-hop');
+  emitCellSparkle(id);
+  window.setTimeout(() => {
+    box.classList.remove('glint-on');
+    btn.classList.remove('ambient-hop');
+  }, 950);
 }
 
 function paint(): void {
@@ -187,8 +198,8 @@ function startLoop(): void {
       if (isActivePlay(state)) {
         spinTimer -= dt;
         if (spinTimer <= 0) {
-          spinTimer = 2.4;
-          triggerPassiveSpin();
+          spinTimer = 3.6;
+          triggerPassiveGlint();
         }
       }
       dispatch({ type: 'tick', dt });
