@@ -1,6 +1,7 @@
 import { CHARGE_MAX, COMBO_WINDOW, TRAY_MAX } from '../core/engine';
-import type { BoosterId, Cell, GameState, ItemKind, Modal, Stars } from '../core/types';
+import type { BoosterId, Cell, GameState, ItemKind } from '../core/types';
 import { renderSagaMap } from './map';
+import { renderOverlayModal } from './modals';
 
 const svg = (d: string): string => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
@@ -87,36 +88,6 @@ function renderBoosters(s: GameState, canAd: boolean): string {
     .join('')}</div>`;
 }
 
-const starRow = (n: Stars): string =>
-  [1, 2, 3].map((i) => `<img class="star3d${i <= n ? ' on' : ''}" src="./ui/star.webp" alt="" />`).join('');
-
-function renderRevive(canAd: boolean): string {
-  const adBtn = canAd
-    ? `<button class="cta-btn gold" data-act="reviveAd">${IC.play} Watch Ad · Clear 3 Slots</button>`
-    : '<button class="cta-btn gold" data-act="reviveFree">Free Revive (+3 Slots)</button>';
-  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag warn">DOCK FULL!</div><h2>KEEP BLASTING!</h2><p class="lead">Return 3 items to the board and keep your score streak alive!</p><div class="btn-stack">${adBtn}<button class="cta-btn ghost" data-act="restart">Restart Stage</button></div></div></div>`;
-}
-
-function renderWin(s: GameState, m: Extract<Modal, { kind: 'win' }>, canAd: boolean): string {
-  const dblBtn =
-    canAd && !m.doubled
-      ? `<button class="cta-btn gold" data-act="doubleAd">${IC.play} Watch Ad · Claim 2× (+${m.coins})</button>`
-      : '';
-  const chestTag = m.chestBonus ? '<div class="best-badge">MILESTONE BONUS +1 MAGNET!</div>' : '';
-  const bestTag = m.isBest ? '<div class="best-badge">NEW BEST SCORE!</div>' : '';
-  return `<div class="modal-backdrop"><div class="card"><div class="pill-tag win">STAGE ${s.spec.level} CLEAR!</div><div class="stars-big">${starRow(m.stars)}</div>${chestTag}${bestTag}<div class="win-score">${s.score.toLocaleString()}</div><div class="coin-award">${icon3d('coin')} +${m.coins} Coins</div><div class="btn-stack">${dblBtn}<button class="cta-btn pink" data-act="nextLevel">Next Stage ▸</button><button class="cta-btn ghost" data-act="openMap">View Path Map</button></div></div></div>`;
-}
-
-function renderModal(s: GameState, canAd: boolean): string {
-  const m = s.modal;
-  if (m.kind === 'none') return '';
-  if (m.kind === 'map') return renderSagaMap(s, IC.play);
-  if (m.kind === 'pause') {
-    return `<div class="modal-backdrop"><div class="card"><h2>PAUSED</h2><p class="lead">Stage ${s.spec.level}: ${s.spec.name} · Wave ${s.wave}/3</p><div class="btn-stack"><button class="cta-btn pink" data-act="resume">Resume</button><button class="cta-btn ghost" data-act="openMap">Stage Path Map</button><button class="cta-btn ghost" data-act="restart">Restart Stage</button><button class="cta-btn ghost" data-act="mute">${s.save.muted ? 'Unmute Sound' : 'Mute Sound'}</button></div></div></div>`;
-  }
-  return m.kind === 'revive' ? renderRevive(canAd) : renderWin(s, m, canAd);
-}
-
 export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number): void {
   const sc = root.querySelector('[data-score]');
   if (sc) sc.textContent = Math.round(shownScore).toLocaleString();
@@ -128,32 +99,40 @@ export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number
 }
 
 function renderStreakStrip(s: GameState, hot: boolean): string {
+  const stageTxt = s.dailyMode ? 'DAILY 4×4' : `STAGE ${s.spec.level} · ${s.wave}/3`;
   const left =
     s.combo >= 2
       ? `<div class="combo-chip${hot ? ' hot' : ''}">${icon3d('fire')}<span>COMBO ×${s.combo}</span><i class="fuse"><b data-fuse style="width:${Math.round((s.comboLeft / COMBO_WINDOW) * 100)}%"></b></i></div>`
-      : `<button class="lv-chip" data-act="openMap" aria-label="Stage Map">${IC.map} STAGE ${s.spec.level} · ${s.wave}/3</button>`;
+      : `<button class="lv-chip" data-act="openMap" aria-label="Stage Map">${IC.map} ${stageTxt}</button>`;
   const pips = Array.from({ length: CHARGE_MAX }, (_, i) => `<i class="pip${i < s.charge ? ' on' : ''}"></i>`).join('');
   return `<div class="sub-strip">${left}<div class="charge-wrap" title="Fill for Free Magnet">${icon3d('magnet', 'ch-ico')}<div class="pips">${pips}</div><span class="wave-cnt">${s.cleared}/${s.totalTriples}</span></div></div>`;
 }
 
+const isMapOverlay = (k: GameState['modal']['kind']): boolean =>
+  k === 'map' || k === 'shop' || k === 'daily' || k === 'chest';
+
 export function renderApp(s: GameState, canAd: boolean, shownScore: number): string {
-  const guide = s.spec.level === 1 && s.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
+  const muteIc = s.save.muted ? IC.mute : IC.vol;
+  if (isMapOverlay(s.modal.kind)) {
+    return `${renderSagaMap(s, IC.play, muteIc)}${renderOverlayModal(s, canAd, IC.play)}`;
+  }
+  const guide = !s.dailyMode && s.spec.level === 1 && s.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
   const hot = s.combo >= 3;
   const pairs = pairKindsOf(s);
   const ctx: CellCtx = { guide, pairs, idle: idleHintKind(s, guide) };
-  return `<div class="shell${hot ? ' fever' : ''}">
+  return `<div class="shell theme-${s.save.theme}${hot ? ' fever' : ''}">
     <header class="hud-top">
       <div class="stat-pill best">${icon3d('star')}<span>${Math.max(s.save.bestScore, s.score).toLocaleString()}</span></div>
       <div class="score-hero"><b data-score>${Math.round(shownScore).toLocaleString()}</b></div>
       <div class="hud-right">
         <div class="stat-pill coins" data-coins>${icon3d('coin')}<span>${s.save.coins}</span></div>
-        <button class="round-btn" data-act="mute" aria-label="Mute">${s.save.muted ? IC.mute : IC.vol}</button>
+        <button class="round-btn" data-act="mute" aria-label="Mute">${muteIc}</button>
         <button class="round-btn" data-act="pause" aria-label="Pause">${IC.pause}</button>
       </div>
     </header>
     ${renderStreakStrip(s, hot)}
     <main class="cabinet grid-${s.spec.cols}">${s.cells.map((c) => renderCell(c, ctx)).join('')}</main>
     <footer class="dock">${renderTray(s, pairs)}${renderBoosters(s, canAd)}</footer>
-    ${renderModal(s, canAd)}
+    ${renderOverlayModal(s, canAd, IC.play)}
   </div>`;
 }

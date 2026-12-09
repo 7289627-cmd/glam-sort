@@ -21,6 +21,7 @@ export const ITEMS = [
 
 export type ItemKind = (typeof ITEMS)[number];
 export type BoosterId = 'undo' | 'magnet' | 'shuffle';
+export type ThemeId = 'velvet' | 'rose' | 'sapphire' | 'emerald' | 'champagne' | 'berry';
 export type Stars = 1 | 2 | 3;
 export type Charges = Readonly<Record<BoosterId, number>>;
 
@@ -36,14 +37,26 @@ export type LevelSpec = Readonly<{
   kinds: number;
   triples: number;
   chest?: boolean;
+  unlockItem?: ItemKind;
 }>;
 
 export type Modal =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'map' }>
+  | Readonly<{ kind: 'shop' }>
+  | Readonly<{ kind: 'daily' }>
+  | Readonly<{ kind: 'chest'; coins: number; booster: BoosterId; doubled: boolean }>
   | Readonly<{ kind: 'pause' }>
   | Readonly<{ kind: 'revive' }>
-  | Readonly<{ kind: 'win'; stars: Stars; coins: number; doubled: boolean; isBest: boolean; chestBonus: boolean }>;
+  | Readonly<{
+      kind: 'win';
+      stars: Stars;
+      coins: number;
+      doubled: boolean;
+      isBest: boolean;
+      chestBonus: boolean;
+      dailyWin: boolean;
+    }>;
 
 export type FxEvent =
   | Readonly<{ kind: 'fly'; item: ItemKind; fromCell: number; toSlot: number; pair: boolean }>
@@ -59,12 +72,19 @@ export type FxEvent =
   | Readonly<{ kind: 'warn' }>;
 
 export type SaveState = Readonly<{
-  v: 5;
+  v: 6;
   level: number;
   bestScore: number;
   coins: number;
+  winStreak: number;
   charges: Charges;
   stars: Readonly<Record<string, Stars>>;
+  theme: ThemeId;
+  unlockedThemes: readonly ThemeId[];
+  chestsClaimed: number;
+  dailyDay: number;
+  lastDailyDate: string;
+  lastChallengeDate: string;
   muted: boolean;
 }>;
 
@@ -72,6 +92,8 @@ export type GameState = Readonly<{
   save: SaveState;
   spec: LevelSpec;
   wave: 1 | 2 | 3;
+  dailyMode: boolean;
+  today: string;
   cells: readonly Cell[];
   tray: readonly TrayItem[];
   score: number;
@@ -90,11 +112,16 @@ export type GameState = Readonly<{
 }>;
 
 export type Action =
-  | Readonly<{ type: 'start'; level?: number }>
-  | Readonly<{ type: 'openMap' }>
+  | Readonly<{ type: 'start'; level?: number; daily?: boolean }>
+  | Readonly<{ type: 'openModal'; kind: 'map' | 'shop' | 'daily' }>
   | Readonly<{ type: 'pick'; cellId: number }>
   | Readonly<{ type: 'tick'; dt: number }>
   | Readonly<{ type: 'booster'; id: BoosterId; free?: boolean }>
+  | Readonly<{ type: 'buyBooster'; id: BoosterId }>
+  | Readonly<{ type: 'selectTheme'; id: ThemeId }>
+  | Readonly<{ type: 'openStarChest' }>
+  | Readonly<{ type: 'doubleChest' }>
+  | Readonly<{ type: 'claimDaily'; doubled?: boolean }>
   | Readonly<{ type: 'revive' }>
   | Readonly<{ type: 'doubleCoins' }>
   | Readonly<{ type: 'nextLevel' }>

@@ -1,5 +1,5 @@
 import { initGame, isActivePlay, step } from './core/engine';
-import type { Action, BoosterId, FxEvent, GameState } from './core/types';
+import type { Action, BoosterId, FxEvent, GameState, ThemeId } from './core/types';
 import { loadSave, storeSave } from './platform/save';
 import {
   canRewarded,
@@ -25,15 +25,19 @@ import {
 } from './view/sound';
 import { patchLiveHud, renderApp } from './view/ui';
 
-let state: GameState = initGame(loadSave(readData));
+const todayKey = (): string => new Date().toISOString().slice(0, 10);
+
+let state: GameState = initGame(loadSave(readData), todayKey());
 let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
+let lastModal = '';
 let shownScore = 0;
 
 function renderKey(s: GameState): string {
   return JSON.stringify([
     s.spec.level,
     s.wave,
+    s.dailyMode,
     s.cells,
     s.tray,
     s.combo,
@@ -55,12 +59,21 @@ function pulseClass(sel: string, cls: string, ms: number): void {
   window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
+function centerSagaPin(): void {
+  const box = uiRoot?.querySelector('[data-saga-scroll]');
+  const cur = uiRoot?.querySelector('.m-node.current');
+  if (!(box instanceof HTMLElement) || !(cur instanceof HTMLElement)) return;
+  box.scrollTop = Math.max(0, cur.offsetTop - box.clientHeight * 0.56);
+}
+
 function paint(): void {
   if (!uiRoot) return;
   const k = renderKey(state);
   if (k !== lastRender) {
     lastRender = k;
     uiRoot.innerHTML = renderApp(state, canRewarded(), shownScore);
+    if (state.modal.kind === 'map' && lastModal !== 'map') centerSagaPin();
+    lastModal = state.modal.kind;
   } else {
     patchLiveHud(uiRoot, state, shownScore);
   }
@@ -103,6 +116,8 @@ async function runRewarded(onDone: () => void): Promise<void> {
 }
 
 const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
+const asTheme = (v: string): ThemeId | null =>
+  v === 'velvet' || v === 'rose' || v === 'sapphire' || v === 'emerald' || v === 'champagne' ? v : null;
 
 function triggerBooster(arg: string): void {
   const id = asBooster(arg);
@@ -114,7 +129,22 @@ function triggerBooster(arg: string): void {
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
   start: () => dispatch({ type: 'start' }),
   playStage: (el) => dispatch({ type: 'start', level: Number(el.dataset['level'] ?? 1) }),
-  openMap: () => dispatch({ type: 'openMap' }),
+  playDaily: () => dispatch({ type: 'start', daily: true }),
+  openMap: () => dispatch({ type: 'openModal', kind: 'map' }),
+  openShop: () => dispatch({ type: 'openModal', kind: 'shop' }),
+  openDaily: () => dispatch({ type: 'openModal', kind: 'daily' }),
+  openStarChest: () => dispatch({ type: 'openStarChest' }),
+  doubleChestAd: () => void runRewarded(() => dispatch({ type: 'doubleChest' })),
+  claimDaily: () => dispatch({ type: 'claimDaily' }),
+  claimDailyAd: () => void runRewarded(() => dispatch({ type: 'claimDaily', doubled: true })),
+  selectTheme: (el) => {
+    const id = asTheme(el.dataset['arg'] ?? '');
+    if (id !== null) dispatch({ type: 'selectTheme', id });
+  },
+  buyBooster: (el) => {
+    const id = asBooster(el.dataset['arg'] ?? '');
+    if (id !== null) dispatch({ type: 'buyBooster', id });
+  },
   pick: (el) => dispatch({ type: 'pick', cellId: Number(el.dataset['cell'] ?? 0) }),
   booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
   reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
@@ -172,12 +202,12 @@ async function boot(): Promise<void> {
   await initSdk(
     (m) => setPortalMuted(m),
     () => {
-      state = initGame(loadSave(readData));
+      state = initGame(loadSave(readData), todayKey());
       shownScore = state.score;
       paint();
     },
   );
-  state = initGame(loadSave(readData));
+  state = initGame(loadSave(readData), todayKey());
   shownScore = state.score;
   setUserMuted(state.save.muted);
   if (import.meta.env.MODE === 'qa') window.__QA__ = { state: () => state, dispatch, sdkLog };

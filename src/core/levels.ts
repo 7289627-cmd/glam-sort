@@ -21,19 +21,28 @@ export function shuffleArr<T>(arr: readonly T[], seed: number): readonly [readon
 }
 
 export const SAGA_STAGES: readonly LevelSpec[] = [
-  { level: 1, name: 'Vanity Corner', cols: 3, rows: 3, kinds: 5, triples: 6 },
-  { level: 2, name: 'Latte Lounge', cols: 4, rows: 4, kinds: 6, triples: 10 },
-  { level: 3, name: 'Lipstick Alley', cols: 4, rows: 4, kinds: 7, triples: 12 },
-  { level: 4, name: 'Perfume Pavilion', cols: 4, rows: 4, kinds: 8, triples: 13 },
-  { level: 5, name: 'Macaron Terrace', cols: 4, rows: 4, kinds: 9, triples: 14, chest: true },
-  { level: 6, name: 'Velvet Runway', cols: 4, rows: 4, kinds: 10, triples: 15 },
-  { level: 7, name: 'Diamond Vault', cols: 4, rows: 4, kinds: 11, triples: 16 },
-  { level: 8, name: 'Rosewood Salon', cols: 4, rows: 4, kinds: 12, triples: 17 },
-  { level: 9, name: 'Champagne Suite', cols: 4, rows: 4, kinds: 14, triples: 18 },
-  { level: 10, name: 'Crown Gallery', cols: 4, rows: 4, kinds: 15, triples: 19, chest: true },
-  { level: 11, name: 'Starlight Gala', cols: 4, rows: 4, kinds: 16, triples: 20 },
-  { level: 12, name: 'Royal Penthouse', cols: 4, rows: 4, kinds: 18, triples: 21, chest: true },
+  { level: 1, name: 'Vanity Corner', cols: 3, rows: 3, kinds: 5, triples: 6, unlockItem: 'latte' },
+  { level: 2, name: 'Latte Lounge', cols: 4, rows: 4, kinds: 6, triples: 10, unlockItem: 'sunglasses' },
+  { level: 3, name: 'Lipstick Alley', cols: 4, rows: 4, kinds: 7, triples: 12, unlockItem: 'ring' },
+  { level: 4, name: 'Perfume Pavilion', cols: 4, rows: 4, kinds: 8, triples: 13, unlockItem: 'camera' },
+  { level: 5, name: 'Macaron Terrace', cols: 4, rows: 4, kinds: 9, triples: 14, chest: true, unlockItem: 'macaron' },
+  { level: 6, name: 'Velvet Runway', cols: 4, rows: 4, kinds: 10, triples: 15, unlockItem: 'crown' },
+  { level: 7, name: 'Diamond Vault', cols: 4, rows: 4, kinds: 11, triples: 16, unlockItem: 'headphones' },
+  { level: 8, name: 'Rosewood Salon', cols: 4, rows: 4, kinds: 12, triples: 17, unlockItem: 'cupcake' },
+  { level: 9, name: 'Champagne Suite', cols: 4, rows: 4, kinds: 14, triples: 18, unlockItem: 'key' },
+  { level: 10, name: 'Crown Gallery', cols: 4, rows: 4, kinds: 15, triples: 19, chest: true, unlockItem: 'heel' },
+  { level: 11, name: 'Starlight Gala', cols: 4, rows: 4, kinds: 16, triples: 20, unlockItem: 'bear' },
+  { level: 12, name: 'Royal Penthouse', cols: 4, rows: 4, kinds: 18, triples: 21, chest: true, unlockItem: 'potion' },
 ];
+
+export const DAILY_SPEC: LevelSpec = {
+  level: 0,
+  name: 'Daily Remix',
+  cols: 4,
+  rows: 4,
+  kinds: 10,
+  triples: 14,
+};
 
 export function levelSpec(level: number, wave: 1 | 2 | 3 = 1): LevelSpec {
   const base = SAGA_STAGES[level - 1] ?? {
@@ -44,6 +53,7 @@ export function levelSpec(level: number, wave: 1 | 2 | 3 = 1): LevelSpec {
     kinds: 18,
     triples: Math.min(24, 19 + (level % 5)),
     chest: level % 5 === 0,
+    unlockItem: ITEMS[level % ITEMS.length] ?? 'crown',
   };
   if (wave === 1) return base;
   return {
