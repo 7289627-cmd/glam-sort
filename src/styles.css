@@ -457,7 +457,9 @@ button {
   border-radius: 999px;
   border: 1.5px solid #fff;
   box-shadow: 0 3px 0 #8a4b00;
-  animation: guideTag 0.9s ease-in-out infinite;
+  white-space: nowrap;
+  flex-shrink: 0;
+  animation: cueFloat 0.9s ease-in-out infinite;
 }
 .stage-box {
   position: relative;
@@ -1264,6 +1266,15 @@ button {
   }
   50% {
     transform: translate(-50%, -4px);
+  }
+}
+@keyframes cueFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
   }
 }
 @keyframes itemGlow {

@@ -52,7 +52,7 @@ export function shellSkeleton(layoutKey: string): string {
         <div class="run-track"><div class="run-fill" data-run-fill style="width:0%"></div><i class="best-pin" data-best-pin hidden></i></div>
       </div>
       <main class="cabinet">
-        <div class="board-ribbon"><span class="formation-pill" data-board-formation>BOUTIQUE PYRAMID</span><span class="guide-cue" data-guide-cue hidden>TAP 3 MATCHING LATTES!</span></div>
+        <div class="board-ribbon"><span class="formation-pill" data-board-formation>BOUTIQUE PYRAMID</span><span class="guide-cue" data-guide-cue hidden>TAP 3 LATTES!</span></div>
         <div class="stage-box"><div class="pyramid-stage" data-pyramid-stage></div></div>
       </main>
       <footer class="dock">
