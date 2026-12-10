@@ -654,7 +654,9 @@ button {
 .tile-card.glint-on .tile-img {
   animation: ambientHop 0.82s cubic-bezier(0.28, 0.84, 0.42, 1) both;
 }
+/* Note: tile-face uses overflow visible on guide tiles so TAP pill floats cleanly above the tile */
 .tile-card.guide .tile-face {
+  overflow: visible;
   border-color: #ffde59;
   box-shadow:
     0 6px 0 #c99652,
@@ -679,8 +681,10 @@ button {
 }
 .tap-tag {
   position: absolute;
-  top: 3px;
-  z-index: 5;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
   background: linear-gradient(180deg, #ffe266, #ff9900);
   color: #3d1800;
   font-size: 9.5px;
@@ -1256,10 +1260,10 @@ button {
 @keyframes guideTag {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translate(-50%, 0);
   }
   50% {
-    transform: translateY(-5px);
+    transform: translate(-50%, -4px);
   }
 }
 @keyframes itemGlow {
@@ -1367,14 +1371,14 @@ button {
   }
 }
 
-/* ── Widescreen 16:9 Desktop Boutique Studio (960px+) ───────────────────────── */
-@media (min-width: 960px) {
+/* ── Widescreen 16:9 Desktop Boutique Studio (780px+ Landscape) ─────────────── */
+@media (min-width: 780px) and (min-aspect-ratio: 6 / 5) {
   .studio-layout {
     display: grid;
-    grid-template-columns: minmax(210px, 256px) minmax(470px, 600px) minmax(210px, 256px);
-    gap: 16px;
+    grid-template-columns: minmax(172px, 252px) minmax(420px, 600px) minmax(172px, 252px);
+    gap: 14px;
     max-width: 1180px;
-    padding: 12px 18px;
+    padding: 10px 14px;
     align-items: stretch;
   }
   .shell {
@@ -1684,41 +1688,94 @@ button {
   }
 }
 
-@media (min-width: 960px) and (max-height: 700px) {
+@media (min-width: 780px) and (max-height: 700px) {
   .studio-layout {
-    padding: 8px 14px;
-    gap: 12px;
+    padding: 6px 10px;
+    gap: 10px;
   }
   .side-panel {
-    gap: 7px;
-  }
-  .panel-card {
-    padding: 8px 10px;
     gap: 6px;
   }
+  .panel-card {
+    padding: 7px 9px;
+    gap: 5px;
+    border-radius: 16px;
+  }
+  .panel-card.compact {
+    padding: 6px 9px;
+    gap: 4px;
+  }
   .side-logo {
-    width: 118px;
+    width: 102px;
+  }
+  .stage-name {
+    font-size: 12px;
+  }
+  .room-grid {
+    gap: 4px;
   }
   .room-card {
-    padding: 4px 4px;
+    padding: 3px 3px;
+    border-radius: 9px;
   }
   .room-card img {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
+  }
+  .room-name {
+    font-size: 8.5px;
+  }
+  .mini-swatch {
+    width: 22px;
+    height: 22px;
+  }
+  .fever-mult {
+    font-size: 16px;
+  }
+  .ladder-row {
+    padding: 3.5px 6px;
+    font-size: 9.5px;
   }
 }
 
 @media (max-height: 620px) {
   .shell {
-    gap: 5px;
-    padding: 6px 10px 8px;
+    gap: 4px;
+    padding: 4px 8px 6px;
+  }
+  .studio-layout .shell {
+    padding: 0;
   }
   .score-hero b {
-    font-size: 30px;
+    font-size: 26px;
+  }
+  .best-readout,
+  .star-readout {
+    font-size: 15px;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .run-bar-wrap {
+    padding: 4px 9px 5px;
+    border-radius: 12px;
+    gap: 3px;
+  }
+  .run-track {
+    height: 8px;
   }
   .cabinet {
-    padding: 7px 7px 10px;
-    gap: 4px;
+    padding: 6px 7px 8px;
+    gap: 2px;
+    border-radius: 18px;
+  }
+  .stage-box {
+    padding-top: 8px;
+  }
+  .board-ribbon {
+    min-height: 18px;
   }
   .tile-card {
     padding: 2px;
@@ -1730,11 +1787,37 @@ button {
       0 7px 10px rgba(18, 4, 30, 0.5),
       inset 0 1.5px 0 #ffffff;
   }
+  .dock {
+    gap: 5px;
+  }
   .tray-wrap {
-    padding: 5px;
+    padding: 4px 6px;
+    border-radius: 15px;
+  }
+  .tray-slots {
+    max-width: 340px;
+    margin: 0 auto;
+    gap: 4px;
+  }
+  .tray-slot {
+    border-radius: 9px;
   }
   .b-btn {
-    min-height: 44px;
+    min-height: 38px;
+    border-radius: 13px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .b-ic-wrap {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+  }
+  .twist-list {
+    display: none;
+  }
+  .side-panel .panel-card:has(.twist-list) {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

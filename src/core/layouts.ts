@@ -25,10 +25,10 @@ export const LAYOUTS: readonly LayoutDef[] = [
   {
     id: 'pyramid',
     name: 'BOUTIQUE PYRAMID',
-    cols: 5,
-    rows: 4,
-    // 12 + 6 + 3 = 21 tiles (7 triples)
-    slots: [...grid([1, 3, 5, 7], [1, 3, 5], 0), ...grid([2, 4, 6], [2, 4], 1), ...grid([2, 4, 6], [3], 2)],
+    cols: 4,
+    rows: 3,
+    // 12 + 6 + 3 = 21 tiles (7 triples), zero wasted outer margin
+    slots: [...grid([0, 2, 4, 6], [0, 2, 4], 0), ...grid([1, 3, 5], [1, 3], 1), ...grid([1, 3, 5], [2], 2)],
   },
   {
     id: 'diamond',
