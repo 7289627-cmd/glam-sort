@@ -9,17 +9,17 @@ const TMP_DIR = path.resolve('qa-artifacts/video-tmp');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.mkdirSync(TMP_DIR, { recursive: true });
 
-async function readVisibleCells(page) {
-  const btns = page.locator('.item-btn:not([hidden])');
+async function readPlayableTiles(page) {
+  const btns = page.locator('.tile-card.playable:not(.iced):not(.mystery)');
   const count = await btns.count();
   const byKind = new Map();
   for (let i = 0; i < count; i += 1) {
     const b = btns.nth(i);
     const kind = (await b.getAttribute('aria-label')) ?? '';
-    const id = await b.getAttribute('data-cell');
-    if (kind === '' || id === null) continue;
+    const uid = await b.getAttribute('data-tile');
+    if (kind === '' || uid === null) continue;
     const list = byKind.get(kind) ?? [];
-    list.push(id);
+    list.push(uid);
     byKind.set(kind, list);
   }
   return byKind;
@@ -33,7 +33,7 @@ function bestFromMap(byKind) {
 }
 
 async function pickBestIds(page) {
-  const byKind = await readVisibleCells(page);
+  const byKind = await readPlayableTiles(page);
   const trayImgs = page.locator('.tray-slot.filled img');
   const tc = await trayImgs.count();
   for (let i = 0; i < tc; i += 1) {
@@ -44,30 +44,39 @@ async function pickBestIds(page) {
   return bestFromMap(byKind);
 }
 
+async function tapTileIds(page, ids, start) {
+  let taps = 0;
+  for (const id of ids) {
+    if (Date.now() - start >= 14200) break;
+    const loc = page.locator(`[data-tile="${id}"]`);
+    if ((await loc.count()) === 0) continue;
+    await loc.dispatchEvent('pointerdown', { isPrimary: true, button: 0 });
+    taps += 1;
+    await page.waitForTimeout(235);
+  }
+  return taps;
+}
+
 async function playDemoLoop(page) {
   const start = Date.now();
   let moves = 0;
   let usedMagnet = false;
-  while (Date.now() - start < 13800) {
-    const isWave2 = (await page.locator('.cabinet.grid-4').count()) > 0;
-    if (isWave2 && !usedMagnet && moves > 10) {
+  while (Date.now() - start < 14200) {
+    const hasMystery = (await page.locator('.tile-card.mystery').count()) > 0;
+    if (hasMystery && !usedMagnet && moves > 12) {
       usedMagnet = true;
       await page.locator('[data-act="booster"][data-arg="magnet"]').dispatchEvent('click');
-      await page.waitForTimeout(550);
+      await page.waitForTimeout(520);
       continue;
     }
     const ids = await pickBestIds(page);
     if (ids.length === 0) {
-      await page.waitForTimeout(260);
+      await page.locator('[data-act="booster"][data-arg="magnet"]').dispatchEvent('click');
+      await page.waitForTimeout(380);
       continue;
     }
-    for (const id of ids) {
-      await page.locator(`[data-cell="${id}"]`).dispatchEvent('pointerdown', { isPrimary: true, button: 0 });
-      moves += 1;
-      await page.waitForTimeout(235);
-      if (Date.now() - start >= 13800) break;
-    }
-    await page.waitForTimeout(300);
+    moves += await tapTileIds(page, ids, start);
+    await page.waitForTimeout(280);
   }
 }
 
@@ -117,8 +126,11 @@ async function recordVariant(name, width, height, coverPath) {
   await page.addStyleTag({ content: '* { cursor: none !important; }' });
   await page.goto(URL, { waitUntil: 'networkidle' });
   await page.waitForTimeout(450);
-  await page.locator('[data-act="play"]').dispatchEvent('click');
-  await page.waitForTimeout(750);
+  const playBtn = page.locator('[data-act="play"]');
+  if ((await playBtn.count()) > 0) {
+    await playBtn.dispatchEvent('click');
+    await page.waitForTimeout(550);
+  }
   await playDemoLoop(page);
   const video = page.video();
   await context.close();

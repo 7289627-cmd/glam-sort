@@ -25,8 +25,10 @@ type Spark = {
   rot: number;
   vr: number;
 };
+type Pt = readonly [number, number];
 
 const COLORS = ['#ff3b7f', '#ffd166', '#38bdf8', '#22d3ee', '#c084fc', '#4ade80'] as const;
+const ICE_COLORS = ['#e0f7ff', '#7dd3fc', '#38bdf8', '#ffffff'] as const;
 const CALLOUTS = ['NICE!', 'GREAT!', 'SUPER!', 'AWESOME!', 'AMAZING!', 'UNSTOPPABLE!'] as const;
 
 let cvs: HTMLCanvasElement | null = null;
@@ -66,14 +68,15 @@ export function mountFxCanvas(host: HTMLElement): void {
   window.addEventListener('resize', fit);
 }
 
-function centerOf(sel: string): readonly [number, number] | null {
+function centerOf(sel: string): Pt | null {
   const el = document.querySelector(sel);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return [r.left + r.width / 2, r.top + r.height / 2];
 }
 
-function burstAt(x: number, y: number, count: number, speed: number): void {
+function burstAt(pt: Pt, count: number, speed: number, palette: readonly string[] = COLORS): void {
+  const [x, y] = pt;
   for (let i = 0; i < count; i += 1) {
     const a = (Math.PI * 2 * i) / count + (i % 3) * 0.14;
     const spd = speed * (0.55 + ((i * 37) % 10) / 14);
@@ -85,14 +88,14 @@ function burstAt(x: number, y: number, count: number, speed: number): void {
       life: 0.7,
       max: 0.7,
       r: 4 + (i % 4) * 2.2,
-      col: COLORS[i % COLORS.length] ?? '#ff3b7f',
+      col: palette[i % palette.length] ?? '#ff3b7f',
       rot: i * 0.7,
       vr: (i % 2 === 0 ? 1 : -1) * 5.5,
     });
   }
 }
 
-function spawnSlams(slots: readonly number[], item: string, mid: readonly [number, number]): void {
+function spawnSlams(slots: readonly number[], item: string, mid: Pt): void {
   const img = imgs.get(item);
   if (!img) return;
   for (const sl of slots) {
@@ -102,81 +105,62 @@ function spawnSlams(slots: readonly number[], item: string, mid: readonly [numbe
 }
 
 function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
-  const mid = centerOf(`[data-tray="${ev.slots[1] ?? 1}"]`) ?? [vw / 2, vh * 0.78];
+  const mid: Pt = centerOf(`[data-tray="${ev.slots[1] ?? 1}"]`) ?? [vw / 2, vh * 0.78];
   spawnSlams(ev.slots, ev.item, mid);
   const col = ev.combo >= 2 ? '#ffd166' : '#ff5e96';
   amb.addRing(mid[0], mid[1], ev.combo >= 2 ? 150 : 105, col);
-  burstAt(mid[0], mid[1], ev.combo >= 2 ? 30 : 20, ev.combo >= 2 ? 320 : 235);
+  burstAt(mid, ev.combo >= 2 ? 30 : 20, ev.combo >= 2 ? 320 : 235);
   const text = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'NICE!';
   amb.setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.92, col, big: ev.combo >= 2 });
+}
+
+function emitTileBursts(uids: readonly number[], ringCol: string, palette: readonly string[]): void {
+  for (const uid of uids) {
+    const pt = centerOf(`[data-tile="${uid}"]`);
+    if (!pt) continue;
+    amb.addRing(pt[0], pt[1], 92, ringCol);
+    burstAt(pt, 12, 195, palette);
+  }
+}
+
+function bigBanner(text: string, sub: string, yPct: number, col: string): void {
+  amb.setBanner({ text, sub, x: vw / 2, y: vh * yPct, t: 0, dur: 1.18, col, big: true });
 }
 
 const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>> = {
   fly: (ev) => {
     if (ev.kind !== 'fly') return;
-    const a = centerOf(`[data-cell="${ev.fromCell}"]`);
+    const a = centerOf(`[data-tile="${ev.fromUid}"]`);
     const b = centerOf(`[data-tray="${ev.toSlot}"]`);
     const img = imgs.get(ev.item);
-    if (a && b && img) flyers.push({ img, x0: a[0], y0: a[1], x1: b[0], y1: b[1], t: 0, dur: 0.2, sz: 78 });
+    if (a && b && img) flyers.push({ img, x0: a[0], y0: a[1], x1: b[0], y1: b[1], t: 0, dur: 0.2, sz: 74 });
   },
   pop: (ev) => {
     if (ev.kind === 'pop') emitPop(ev);
   },
-  cellClear: (ev) => {
-    if (ev.kind !== 'cellClear') return;
-    const from = centerOf(`[data-cell-box="${ev.cellId}"]`);
-    if (!from) return;
-    amb.addRing(from[0], from[1], 105, '#ffd166');
-    burstAt(from[0], from[1], 14, 185);
-    amb.setBanner(
-      { text: 'CLEAR!', sub: '+50', x: from[0], y: from[1], t: 0, dur: 0.8, col: '#ffe066', big: false },
-      false,
-    );
+  iceShatter: (ev) => {
+    if (ev.kind === 'iceShatter') emitTileBursts(ev.tileUids, '#7dd3fc', ICE_COLORS);
+  },
+  mysteryReveal: (ev) => {
+    if (ev.kind === 'mysteryReveal') emitTileBursts(ev.tileUids, '#ffd166', COLORS);
   },
   milestone: (ev) => {
     if (ev.kind !== 'milestone') return;
-    const pt = centerOf('[data-run-bar]') ?? [vw / 2, vh * 0.16];
+    const pt: Pt = centerOf('[data-run-bar]') ?? [vw / 2, vh * 0.16];
     amb.addRing(pt[0], pt[1], 130, '#ffd166');
-    burstAt(pt[0], pt[1], 24, 260);
-    amb.setBanner({
-      text: `${ev.tier} TIER!`,
-      sub: `+1 ${ev.booster.toUpperCase()}`,
-      x: vw / 2,
-      y: vh * 0.28,
-      t: 0,
-      dur: 1.15,
-      col: '#ffd166',
-      big: true,
-    });
+    burstAt(pt, 24, 260);
+    bigBanner(`${ev.tier} TIER!`, `+1 ${ev.booster.toUpperCase()}`, 0.28, '#ffd166');
   },
   newBest: () => {
-    burstAt(vw * 0.3, vh * 0.25, 28, 320);
-    burstAt(vw * 0.7, vh * 0.25, 28, 320);
-    amb.setBanner({
-      text: 'NEW BEST!',
-      sub: 'KEEP GOING!',
-      x: vw / 2,
-      y: vh * 0.32,
-      t: 0,
-      dur: 1.25,
-      col: '#ffe066',
-      big: true,
-    });
+    burstAt([vw * 0.3, vh * 0.25], 28, 320);
+    burstAt([vw * 0.7, vh * 0.25], 28, 320);
+    bigBanner('NEW BEST!', 'KEEP GOING!', 0.32, '#ffe066');
   },
   waveClear: (ev) => {
     if (ev.kind !== 'waveClear') return;
-    burstAt(vw * 0.28, vh * 0.42, 26, 310);
-    burstAt(vw * 0.72, vh * 0.42, 26, 310);
-    amb.setBanner({
-      text: `WAVE ${ev.wave} CLEAR!`,
-      sub: `+${ev.pts}`,
-      x: vw / 2,
-      y: vh * 0.42,
-      t: 0,
-      dur: 1.1,
-      col: '#4ade80',
-      big: true,
-    });
+    burstAt([vw * 0.28, vh * 0.42], 26, 310);
+    burstAt([vw * 0.72, vh * 0.42], 26, 310);
+    bigBanner(`STAGE ${ev.wave} CLEAR!`, `+${ev.pts} · +${ev.stars}★`, 0.42, '#4ade80');
   },
   fail: () => {
     flyers = [];
@@ -185,11 +169,11 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
   },
 };
 
-export function emitCellSparkle(cellId: number): void {
-  const pt = centerOf(`[data-cell="${cellId}"]`);
+export function emitTileSparkle(tileUid: number): void {
+  const pt = centerOf(`[data-tile="${tileUid}"]`);
   if (!pt) return;
-  amb.addTrailGlint(pt[0] - 16, pt[1] - 18);
-  amb.addTrailGlint(pt[0] + 18, pt[1] - 10);
+  amb.addTrailGlint(pt[0] - 14, pt[1] - 16);
+  amb.addTrailGlint(pt[0] + 16, pt[1] - 8);
 }
 
 export function emitFx(events: readonly FxEvent[]): void {
@@ -202,8 +186,8 @@ function drawFlyersAndSlams(c: CanvasRenderingContext2D, dt: number): void {
     const u = Math.min(1, f.t / f.dur);
     const e = 1 - (1 - u) * (1 - u);
     const x = f.x0 + (f.x1 - f.x0) * e;
-    const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 70;
-    const sz = f.sz * (1 + Math.sin(u * Math.PI) * 0.26);
+    const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 68;
+    const sz = f.sz * (1 + Math.sin(u * Math.PI) * 0.24);
     amb.addTrailGlint(x, y);
     if (f.img.naturalWidth > 0) c.drawImage(f.img, x - sz / 2, y - sz / 2, sz, sz);
   }
@@ -212,7 +196,7 @@ function drawFlyersAndSlams(c: CanvasRenderingContext2D, dt: number): void {
     const u = Math.min(1, s.t / s.dur);
     const x = s.x0 + (s.tx - s.x0) * (u * u);
     const y = s.y0 + (s.ty - s.y0) * (u * u);
-    const sz = 62 * (1 + Math.sin(u * Math.PI) * 0.35);
+    const sz = 60 * (1 + Math.sin(u * Math.PI) * 0.34);
     c.globalAlpha = 1 - u * 0.6;
     if (s.img.naturalWidth > 0) c.drawImage(s.img, x - sz / 2, y - sz / 2, sz, sz);
   }

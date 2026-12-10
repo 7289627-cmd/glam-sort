@@ -4,21 +4,21 @@ import { ICON } from './icons';
 
 function renderRevive(s: GameState, m: Extract<Modal, { kind: 'revive' }>, canAd: boolean): string {
   const bar = runBarProgress(s.score, s.tierIndex, s.runBestStart);
-  let headline = `KEEP WAVE ${s.spec.wave} ALIVE!`;
+  let headline = `KEEP STAGE ${s.spec.wave} ALIVE!`;
   if (m.beatingBest) headline = 'NEW RECORD IN PROGRESS!';
   else if (m.toBest > 0 && m.toBest <= 1200) headline = `ONLY ${m.toBest.toLocaleString()} PTS TO BEST!`;
   const cta = canAd
-    ? `<button class="cta-btn green pulse-cta" data-act="reviveAd">${ICON.adPlay} WATCH AD · CLEAR 3 SLOTS</button>`
-    : `<button class="cta-btn green pulse-cta" data-act="reviveFree">${ICON.play} CONTINUE · CLEAR 3 SLOTS</button>`;
+    ? `<button type="button" class="cta-btn green pulse-cta" data-act="reviveAd">${ICON.adPlay} WATCH AD · CLEAR 3 SLOTS</button>`
+    : `<button type="button" class="cta-btn green pulse-cta" data-act="reviveFree">${ICON.play} CONTINUE · CLEAR 3 SLOTS</button>`;
   return `<div class="modal-backdrop"><div class="card">
     <div class="pill-tag warn">TRAY FULL</div>
     <h2>${headline}</h2>
-    <div class="revive-stat"><b>${s.score.toLocaleString()}</b><span>WAVE ${s.spec.wave} · ${bar.tierName}</span></div>
+    <div class="revive-stat"><b>${s.score.toLocaleString()}</b><span>STAGE ${s.spec.wave} · ${s.spec.layoutName}</span></div>
     <div class="mini-meter"><i style="width:${Math.max(12, Math.round(bar.pct))}%"></i></div>
-    <p class="lead">Return 3 items to the board and keep your run going.</p>
+    <p class="lead">Return 3 items to the stack and keep your run going.</p>
     <div class="btn-stack">
       ${cta}
-      <button class="cta-btn ghost" data-act="giveUp">End Run</button>
+      <button type="button" class="cta-btn ghost" data-act="giveUp">End Run</button>
     </div>
   </div></div>`;
 }
@@ -30,14 +30,14 @@ function renderGameOver(s: GameState, m: Extract<Modal, { kind: 'gameover' }>): 
   const sub =
     !m.isNewBest && m.toBest > 0
       ? `<p class="lead">${m.toBest.toLocaleString()} pts away from your ${s.save.bestScore.toLocaleString()} record</p>`
-      : `<p class="lead">Reached Wave ${s.spec.wave} · Best Wave ${s.save.bestWave}</p>`;
+      : `<p class="lead">Reached Stage ${s.spec.wave} · ${s.save.stars} Boutique Stars</p>`;
   return `<div class="modal-backdrop"><div class="card">
     ${badge}
     <div class="win-score">${s.score.toLocaleString()}</div>
     <div class="best-row">${ICON.crown}<span>BEST ${s.save.bestScore.toLocaleString()}</span></div>
     ${sub}
     <div class="btn-stack">
-      <button class="cta-btn green" data-act="restart">${ICON.restart} PLAY AGAIN</button>
+      <button type="button" class="cta-btn green" data-act="restart">${ICON.restart} PLAY AGAIN</button>
     </div>
   </div></div>`;
 }
@@ -49,7 +49,7 @@ function renderThemeRow(s: GameState): string {
     let status = `${ICON.lock} ${t.unlockScore.toLocaleString()}`;
     if (active) status = 'ACTIVE';
     else if (unlocked) status = 'USE';
-    return `<button class="theme-tile${active ? ' active' : ''}" data-act="selectTheme" data-arg="${t.id}"${unlocked ? '' : ' disabled'}>
+    return `<button type="button" class="theme-tile${active ? ' active' : ''}" data-act="selectTheme" data-arg="${t.id}"${unlocked ? '' : ' disabled'}>
       <i class="swatch" style="background:${t.swatch}"></i>
       <b>${t.name}</b>
       <span class="t-meta">${status}</span>
@@ -61,14 +61,14 @@ function renderPause(s: GameState): string {
   const muteLabel = s.save.muted ? 'Sound: OFF' : 'Sound: ON';
   return `<div class="modal-backdrop"><div class="card wide-card">
     <h2>SETTINGS</h2>
-    <p class="lead">Wave ${s.spec.wave} · Score ${s.score.toLocaleString()}</p>
-    <div class="sec-label">BOARD PALETTE</div>
+    <p class="lead">Stage ${s.spec.wave} (${s.spec.layoutName}) · Score ${s.score.toLocaleString()}</p>
+    <div class="sec-label">STUDIO PALETTE</div>
     <div class="theme-grid">${renderThemeRow(s)}</div>
     <div class="btn-stack">
-      <button class="cta-btn green" data-act="resume">${ICON.play} RESUME</button>
+      <button type="button" class="cta-btn green" data-act="resume">${ICON.play} RESUME</button>
       <div class="btn-row">
-        <button class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
-        <button class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
+        <button type="button" class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
+        <button type="button" class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
       </div>
     </div>
   </div></div>`;

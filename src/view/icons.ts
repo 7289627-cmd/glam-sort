@@ -9,6 +9,26 @@ export const ICON = {
     'v-ic crown',
     '<path d="M2.8 17.6h18.4l1.1-9.8-5.1 3.8L12 5.4l-5.2 6.2-5.1-3.8 1.1 9.8z" fill="#ffd94a"/><path d="M3.8 18.6h16.4a1.3 1.3 0 010 2.6H3.8a1.3 1.3 0 010-2.6z" fill="#f5a600"/><circle cx="12" cy="4.4" r="1.4" fill="#fff4b8"/><circle cx="2.5" cy="7.2" r="1.2" fill="#fff4b8"/><circle cx="21.5" cy="7.2" r="1.2" fill="#fff4b8"/>',
   ),
+  star: svg(
+    'v-ic star',
+    '<path d="M12 2.4l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.2l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.4z" fill="#ffd94a" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round"/>',
+  ),
+  ice: svg(
+    'v-ic ice-ic',
+    '<path d="M12 2.5v19M2.5 12h19M5.2 5.2l13.6 13.6M18.8 5.2L5.2 18.8" stroke="#e0f7ff" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="#ffffff" fill-opacity="0.85"/>',
+  ),
+  question: svg(
+    'v-ic q-ic',
+    '<path d="M9.2 9.2a3.1 3.1 0 015.8 1.5c0 2-2.6 2.5-2.6 4.4" stroke="#ffe484" stroke-width="2.7" stroke-linecap="round"/><circle cx="12.4" cy="18.6" r="1.6" fill="#ffe484"/>',
+  ),
+  layers: svg(
+    'v-ic sm',
+    '<path d="M12 3L3 8l9 5 9-5-9-5z" fill="#ffd94a"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5" stroke="#ffe8a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  check: svg(
+    'v-ic sm',
+    '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#4ade80" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
   undo: svg(
     'v-ic boost-ic',
     '<path d="M9.6 5.2L3.5 10.6l6.1 5.4V12.6h4.2c2.8 0 4.6 1.5 4.6 3.7 0 1.4-.7 2.5-1.9 3.3a1 1 0 00.9 1.8c3.1-1.1 4.8-3.4 4.8-6.4 0-4.1-3.3-7.1-8.1-7.1H9.6V5.2z" fill="#ffffff"/>',

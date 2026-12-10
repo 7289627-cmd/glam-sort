@@ -1,4 +1,4 @@
-import type { BoosterId, SaveState, ThemeId } from './types';
+import type { BoosterId, ItemKind, SaveState, ThemeId } from './types';
 
 export type ThemeSpec = {
   readonly id: ThemeId;
@@ -12,6 +12,22 @@ export type RunTier = {
   readonly goal: number;
   readonly reward: BoosterId;
 };
+
+export type BoutiqueRoom = {
+  readonly id: string;
+  readonly name: string;
+  readonly item: ItemKind;
+  readonly starsNeed: number;
+};
+
+export const BOUTIQUE_ROOMS: readonly BoutiqueRoom[] = [
+  { id: 'cafe', name: 'Parisian Café', item: 'latte', starsNeed: 0 },
+  { id: 'vanity', name: 'Velvet Vanity', item: 'lipstick', starsNeed: 2 },
+  { id: 'atelier', name: 'Perfume Atelier', item: 'perfume', starsNeed: 5 },
+  { id: 'runway', name: 'Runway Lounge', item: 'handbag', starsNeed: 9 },
+  { id: 'vault', name: 'Diamond Vault', item: 'ring', starsNeed: 14 },
+  { id: 'penthouse', name: 'Royal Penthouse', item: 'crown', starsNeed: 20 },
+];
 
 export const THEMES: readonly ThemeSpec[] = [
   { id: 'velvet', name: 'Royal Plum', unlockScore: 0, swatch: '#4b1a6b' },
@@ -77,3 +93,5 @@ export const themeUnlocked = (save: SaveState, id: ThemeId): boolean => {
   const spec = THEMES.find((t) => t.id === id);
   return spec !== undefined && save.bestScore >= spec.unlockScore;
 };
+
+export const unlockedRoomCount = (stars: number): number => BOUTIQUE_ROOMS.filter((r) => stars >= r.starsNeed).length;

@@ -2,6 +2,7 @@ import { TRAY_MAX } from '../core/engine';
 import { runBarProgress } from '../core/meta';
 import type { BoosterId, GameState, ItemKind, TrayItem } from '../core/types';
 import { ICON } from './icons';
+import { leftPanelSkeleton, rightPanelSkeleton } from './panels';
 
 export const setImgSrc = (img: HTMLImageElement, src: string, alt: string): void => {
   if (img.getAttribute('src') !== src) img.src = src;
@@ -9,52 +10,57 @@ export const setImgSrc = (img: HTMLImageElement, src: string, alt: string): void
   img.hidden = false;
 };
 
-function cellSkeleton(id: number, cols: 3 | 4): string {
-  const row = Math.floor(id / cols);
-  const col = id % cols;
-  const delay = ((row + col) * 0.42).toFixed(2);
-  return `<div class="cell" data-cell-box="${id}" data-sig=""><div class="cell-glow" style="--d:${delay}s"></div><div class="cell-sheen"></div><i class="depth-badge" hidden></i><img class="peek-one" alt="" draggable="false" hidden /><button class="slot item-btn" style="--d:${delay}s;--i:${id}" data-act="pick" data-cell="${id}"><span class="tap-tag" hidden>TAP</span><img class="item-img" alt="" draggable="false" /></button><div class="shelf-lip"></div></div>`;
+function boosterBarHtml(): string {
+  const boosters: readonly [BoosterId, string, string, string, string][] = [
+    ['undo', 'Undo', 'sky', ICON.undo, 'Z'],
+    ['magnet', 'Magnet', 'pink', ICON.magnet, 'M'],
+    ['shuffle', 'Shuffle', 'mint', ICON.shuffle, 'S'],
+  ];
+  return boosters
+    .map(
+      ([id, label, tone, ic, key]) =>
+        `<button type="button" class="b-btn ${tone}" data-act="booster" data-arg="${id}"><span class="b-ic-wrap">${ic}</span><span class="b-lbl">${label}</span><kbd class="key-hint">${key}</kbd><b class="b-cnt" data-bcnt="${id}">1</b></button>`,
+    )
+    .join('');
 }
 
-export function shellSkeleton(cols: 3 | 4): string {
-  const cells = Array.from({ length: cols * cols }, (_, i) => cellSkeleton(i, cols)).join('');
+export function shellSkeleton(layoutKey: string): string {
   const slots = Array.from(
     { length: TRAY_MAX },
     (_, i) => `<div class="tray-slot" data-tray="${i}" data-tsig=""><img alt="" draggable="false" hidden /></div>`,
   ).join('');
-  const boosters: readonly [BoosterId, string, string, string][] = [
-    ['undo', 'Undo', 'sky', ICON.undo],
-    ['magnet', 'Magnet', 'pink', ICON.magnet],
-    ['shuffle', 'Shuffle', 'mint', ICON.shuffle],
-  ];
-  const boostHtml = boosters
-    .map(
-      ([id, label, tone, ic]) =>
-        `<button class="b-btn ${tone}" data-act="booster" data-arg="${id}"><span class="b-ic-wrap">${ic}</span><span class="b-lbl">${label}</span><b class="b-cnt" data-bcnt="${id}">1</b></button>`,
-    )
-    .join('');
-  return `<div class="shell" data-cols="${cols}">
-    <h1 class="sr-only">GLAM SORT!</h1>
-    <header class="hud-top">
-      <div class="best-readout" title="Best Score">${ICON.crown}<span data-best>0</span></div>
-      <div class="score-hero"><b data-score>0</b></div>
-      <div class="hud-right">
-        <button class="icon-btn" data-act="mute" data-mute-btn aria-label="Sound">${ICON.vol}</button>
-        <button class="icon-btn" data-act="pause" aria-label="Settings">${ICON.gear}</button>
+  return `<div class="studio-layout" data-studio-layout>
+    ${leftPanelSkeleton()}
+    <div class="shell" data-layout="${layoutKey}">
+      <h1 class="sr-only">GLAM SORT!</h1>
+      <header class="hud-top">
+        <div class="hud-left">
+          <div class="best-readout" title="Best Score">${ICON.crown}<span data-best>0</span></div>
+          <div class="star-readout" title="Boutique Stars">${ICON.star}<span data-stars>0</span></div>
+        </div>
+        <div class="score-hero"><b data-score>0</b></div>
+        <div class="hud-right">
+          <button type="button" class="icon-btn" data-act="mute" data-mute-btn aria-label="Sound">${ICON.vol}</button>
+          <button type="button" class="icon-btn" data-act="pause" aria-label="Settings">${ICON.gear}</button>
+        </div>
+      </header>
+      <div class="run-bar-wrap" data-run-bar>
+        <div class="run-bar-head">
+          <div class="bar-left"><span class="bar-badge" data-wave-lbl>STAGE 1 · WARM UP</span><span class="bar-badge combo" data-combo-pill hidden>${ICON.bolt}<span data-combo-num>×2</span></span></div>
+          <span class="bar-goal" data-bar-goal>700</span>
+        </div>
+        <div class="run-track"><div class="run-fill" data-run-fill style="width:0%"></div><i class="best-pin" data-best-pin hidden></i></div>
       </div>
-    </header>
-    <div class="run-bar-wrap" data-run-bar>
-      <div class="run-bar-head">
-        <div class="bar-left"><span class="bar-badge" data-wave-lbl>WAVE 1 · WARM UP</span><span class="bar-badge combo" data-combo-pill hidden>${ICON.bolt}<span data-combo-num>×2</span></span></div>
-        <span class="bar-goal" data-bar-goal>700</span>
-      </div>
-      <div class="run-track"><div class="run-fill" data-run-fill style="width:0%"></div><i class="best-pin" data-best-pin hidden></i></div>
+      <main class="cabinet">
+        <div class="board-ribbon"><span class="formation-pill" data-board-formation>BOUTIQUE PYRAMID</span><span class="guide-cue" data-guide-cue hidden>TAP 3 MATCHING LATTES!</span></div>
+        <div class="stage-box"><div class="pyramid-stage" data-pyramid-stage></div></div>
+      </main>
+      <footer class="dock">
+        <div class="tray-wrap" data-tray-wrap><div class="danger-pill" data-danger-pill hidden>1 SLOT LEFT</div><div class="tray-slots">${slots}</div></div>
+        <div class="booster-bar">${boosterBarHtml()}</div>
+      </footer>
     </div>
-    <main class="cabinet grid-${cols}">${cells}</main>
-    <footer class="dock">
-      <div class="tray-wrap" data-tray-wrap><div class="danger-pill" data-danger-pill hidden>1 SLOT LEFT</div><div class="tray-slots">${slots}</div></div>
-      <div class="booster-bar">${boostHtml}</div>
-    </footer>
+    ${rightPanelSkeleton()}
   </div><div class="modal-layer" data-modal-layer data-msig=""></div>`;
 }
 
@@ -65,7 +71,7 @@ export function titleMarkup(s: GameState): string {
       : '';
   return `<div class="title-screen" data-title-screen>
     <h1 class="sr-only">GLAM SORT!</h1>
-    <div class="title-top"><button class="icon-btn" data-act="mute" data-mute-btn aria-label="Sound">${s.save.muted ? ICON.mute : ICON.vol}</button></div>
+    <div class="title-top"><button type="button" class="icon-btn" data-act="mute" data-mute-btn aria-label="Sound">${s.save.muted ? ICON.mute : ICON.vol}</button></div>
     <div class="title-hero">
       <img class="title-logo" src="./ui/logo.webp" alt="GLAM SORT!" draggable="false" />
       <div class="title-props" aria-hidden="true">
@@ -75,7 +81,7 @@ export function titleMarkup(s: GameState): string {
       </div>
       ${best}
     </div>
-    <div class="title-cta-wrap"><button class="cta-btn green play-hero" data-act="play">${ICON.play} PLAY</button></div>
+    <div class="title-cta-wrap"><button type="button" class="cta-btn green play-hero" data-act="play">${ICON.play} PLAY</button></div>
   </div>`;
 }
 
@@ -135,7 +141,7 @@ function goalText(bar: ReturnType<typeof runBarProgress>): string {
 
 function patchBarLabels(root: HTMLElement, s: GameState, bar: ReturnType<typeof runBarProgress>): void {
   const wLbl = root.querySelector<HTMLElement>('[data-wave-lbl]');
-  if (wLbl) wLbl.textContent = `WAVE ${s.spec.wave} · ${bar.tierName}`;
+  if (wLbl) wLbl.textContent = `STAGE ${s.spec.wave} · ${bar.tierName}`;
   const cPill = root.querySelector<HTMLElement>('[data-combo-pill]');
   if (cPill) cPill.hidden = s.combo < 2;
   const cNum = root.querySelector<HTMLElement>('[data-combo-num]');
@@ -166,6 +172,8 @@ export function patchHudAndBar(root: HTMLElement, s: GameState, shownScore: numb
   if (sc) sc.textContent = rounded.toLocaleString();
   const bs = root.querySelector<HTMLElement>('[data-best]');
   if (bs) bs.textContent = Math.max(s.save.bestScore, rounded).toLocaleString();
+  const st = root.querySelector<HTMLElement>('[data-stars]');
+  if (st) st.textContent = String(s.save.stars);
   patchMuteBtn(root, s.save.muted);
   patchRunBar(root, s, rounded);
 }

@@ -222,10 +222,11 @@ function sfxPop(combo: number): void {
 const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
   fly: (ev) => sfxTap(ev.kind === 'fly' && ev.pair),
   pop: (ev) => sfxPop(ev.kind === 'pop' ? ev.combo : 1),
-  cellClear: () => {
-    play({ clip: 'sparkle', semi: 5, gain: 0.44 });
-    play({ clip: 'marimba-c5', semi: 7, gain: 0.35, delay: 0.03 });
+  iceShatter: () => {
+    play({ clip: 'sparkle', semi: 10, gain: 0.56 });
+    play({ clip: 'marimba-c5', semi: 14, gain: 0.4, delay: 0.03 });
   },
+  mysteryReveal: () => play({ clip: 'sparkle', semi: 4, gain: 0.36 }),
   milestone: () => {
     play({ clip: 'sparkle', semi: 9, gain: 0.56 });
     play({ clip: 'marimba-c5', semi: 12, gain: 0.48, delay: 0.05 });
@@ -240,7 +241,6 @@ const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
     playPreppyVoice(true, 0.16);
   },
   shuffle: () => play({ clip: 'shuffle', gain: 0.78 }),
-  reveal: () => play({ clip: 'sparkle', semi: 2, gain: 0.3 }),
   undo: () => play({ clip: 'undo', gain: 0.72 }),
   warn: () => play({ clip: 'warn', gain: 0.7 }),
   fail: () => play({ clip: 'fail', gain: 0.8 }),

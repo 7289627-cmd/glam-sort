@@ -1,31 +1,16 @@
 import { initGame, isActivePlay, step } from './core/engine';
+import { isTilePlayable } from './core/layouts';
 import type { Action, BoosterId, FxEvent, GameState, ThemeId } from './core/types';
 import { loadSave, storeSave } from './platform/save';
-import {
-  canRewarded,
-  happytime,
-  initSdk,
-  loadingStop,
-  readData,
-  requestAd,
-  sdkLog,
-  setLive,
-  writeData,
-} from './platform/sdk';
-import { emitCellSparkle, emitFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
-import {
-  playFxSound,
-  playUiClick,
-  preloadAudio,
-  setAdMuted,
-  setBgmActive,
-  setPortalMuted,
-  setUserMuted,
-  unlockAudio,
-} from './view/sound';
+import * as sdk from './platform/sdk';
+import { emitFx, emitTileSparkle, mountFxCanvas, preloadItems, tickFx } from './view/fx';
+import * as sfx from './view/sound';
 import { patchLiveHud, syncApp } from './view/ui';
 
-let state: GameState = initGame(loadSave(readData));
+const INSTANT_PLAY = import.meta.env.VITE_PORTAL === 'crazygames';
+const KEY_BOOSTER: Readonly<Record<string, BoosterId>> = { z: 'undo', m: 'magnet', s: 'shuffle' };
+
+let state: GameState = initGame(loadSave(sdk.readData), 104729, INSTANT_PLAY);
 let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
 let lastWaveSig = '';
@@ -36,7 +21,7 @@ let spinCursor = 0;
 function renderKey(s: GameState): string {
   return JSON.stringify([
     s.spec.wave,
-    s.cells,
+    s.tiles,
     s.tray,
     s.charges,
     s.combo,
@@ -46,7 +31,7 @@ function renderKey(s: GameState): string {
     s.cleared,
     s.modal,
     s.save,
-    canRewarded(),
+    sdk.canRewarded(),
   ]);
 }
 
@@ -59,31 +44,25 @@ function pulseClass(sel: string, cls: string, ms: number): void {
   window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
-function nextGlintCellId(): number | null {
+function nextGlintTileUid(): number | null {
   if (!uiRoot || !isActivePlay(state)) return null;
-  const active = state.cells.filter((c) => c.stack.length > 0);
-  if (active.length === 0) return null;
-  spinCursor = (spinCursor + 5) % active.length;
-  return active[spinCursor]?.id ?? null;
+  const open = state.tiles.filter((t) => !t.mystery && isTilePlayable(t, state.tiles));
+  if (open.length === 0) return null;
+  spinCursor = (spinCursor + 5) % open.length;
+  return open[spinCursor]?.uid ?? null;
 }
 
 function triggerPassiveGlint(): void {
-  const id = nextGlintCellId();
-  if (id === null || !uiRoot) return;
-  const box = uiRoot.querySelector(`[data-cell-box="${id}"]`);
-  const btn = uiRoot.querySelector(`[data-cell="${id}"]`);
-  if (!(box instanceof HTMLElement) || !(btn instanceof HTMLElement)) return;
-  if (btn.classList.contains('guide') || btn.classList.contains('pair-glow')) return;
-  box.classList.remove('glint-on');
-  btn.classList.remove('ambient-hop');
-  box.getBoundingClientRect();
-  box.classList.add('glint-on');
-  btn.classList.add('ambient-hop');
-  emitCellSparkle(id);
-  window.setTimeout(() => {
-    box.classList.remove('glint-on');
-    btn.classList.remove('ambient-hop');
-  }, 950);
+  const uid = nextGlintTileUid();
+  if (uid === null || !uiRoot) return;
+  const tile = uiRoot.querySelector(`[data-tile="${uid}"]`);
+  if (!(tile instanceof HTMLElement)) return;
+  if (tile.classList.contains('guide') || tile.classList.contains('pair-glow')) return;
+  tile.classList.remove('glint-on');
+  tile.getBoundingClientRect();
+  tile.classList.add('glint-on');
+  emitTileSparkle(uid);
+  window.setTimeout(() => tile.classList.remove('glint-on'), 920);
 }
 
 function paint(): void {
@@ -94,7 +73,7 @@ function paint(): void {
     const waveSig = state.modal.kind === 'title' ? 'title' : `${state.spec.wave}:${state.save.runs}`;
     const deal = state.modal.kind === 'none' && waveSig !== lastWaveSig;
     if (state.modal.kind !== 'title') lastWaveSig = waveSig;
-    syncApp(uiRoot, state, { canAd: canRewarded(), shownScore, deal });
+    syncApp(uiRoot, state, { canAd: sdk.canRewarded(), shownScore, deal });
   } else {
     patchLiveHud(uiRoot, state, shownScore);
   }
@@ -103,12 +82,12 @@ function paint(): void {
 function handleFx(fx: readonly FxEvent[]): void {
   emitFx(fx);
   for (const ev of fx) {
-    playFxSound(ev);
+    sfx.playFxSound(ev);
     if (ev.kind === 'pop') {
       pulseClass('.cabinet', ev.combo >= 3 ? 'shake-big' : 'shake', 240);
       pulseClass('.score-hero', 'bump', 220);
     } else if (ev.kind === 'waveClear' || ev.kind === 'newBest') {
-      happytime();
+      sdk.happytime();
     }
   }
 }
@@ -119,22 +98,22 @@ function dispatch(a: Action): void {
   state = res.state;
   if (state.score < shownScore) shownScore = state.score;
   if (state.save !== prevSave) {
-    setUserMuted(state.save.muted);
-    storeSave(writeData, state.save);
+    sfx.setUserMuted(state.save.muted);
+    storeSave(sdk.writeData, state.save);
   }
   const active = isActivePlay(state);
-  setAdMuted(state.adPlaying);
-  setLive(active);
-  setBgmActive(active && !document.hidden);
+  sfx.setAdMuted(state.adPlaying);
+  sdk.setLive(active);
+  sfx.setBgmActive(active && !document.hidden);
   if (res.fx.length > 0) handleFx(res.fx);
   if (res.ad === 'midgame') {
-    void requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }));
+    void sdk.requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }));
   }
   paint();
 }
 
 async function runRewarded(onDone: () => void): Promise<void> {
-  const out = await requestAd('rewarded', (playing) => dispatch({ type: 'ad', playing }));
+  const out = await sdk.requestAd('rewarded', (playing) => dispatch({ type: 'ad', playing }));
   if (out === 'finished') onDone();
 }
 
@@ -148,7 +127,7 @@ function triggerBooster(arg: string): void {
   const id = asBooster(arg);
   if (id === null) return;
   if (state.charges[id] > 0) dispatch({ type: 'booster', id });
-  else if (canRewarded()) void runRewarded(() => dispatch({ type: 'booster', id, free: true }));
+  else if (sdk.canRewarded()) void runRewarded(() => dispatch({ type: 'booster', id, free: true }));
 }
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
@@ -168,12 +147,12 @@ const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
 };
 
 function onPointerDown(e: PointerEvent): void {
-  unlockAudio();
+  sfx.unlockAudio();
   if (!e.isPrimary || e.button !== 0) return;
   const el = e.target instanceof Element ? e.target.closest('[data-act="pick"]') : null;
   if (!(el instanceof HTMLElement)) return;
   e.preventDefault();
-  dispatch({ type: 'pick', cellId: Number(el.dataset['cell'] ?? 0) });
+  dispatch({ type: 'pick', tileUid: Number(el.dataset['tile'] ?? 0) });
 }
 
 function onUiClick(e: Event): void {
@@ -181,9 +160,24 @@ function onUiClick(e: Event): void {
   if (!(el instanceof HTMLElement)) return;
   const act = el.dataset['act'] ?? '';
   if (act === 'pick') return;
-  unlockAudio();
-  if (act !== 'booster') playUiClick();
+  sfx.unlockAudio();
+  if (act !== 'booster') sfx.playUiClick();
   UI_ACT[act]?.(el);
+}
+
+function togglePauseKey(): void {
+  if (state.modal.kind === 'none') dispatch({ type: 'openModal', kind: 'pause' });
+  else if (state.modal.kind === 'pause') dispatch({ type: 'openModal', kind: 'none' });
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Escape') {
+    togglePauseKey();
+    return;
+  }
+  const b = KEY_BOOSTER[e.key.toLowerCase()];
+  if (b !== undefined && isActivePlay(state)) triggerBooster(b);
 }
 
 function startLoop(): void {
@@ -195,12 +189,9 @@ function startLoop(): void {
       if (shownScore < state.score) {
         shownScore = Math.min(state.score, shownScore + Math.max(120, (state.score - shownScore) * 8) * dt);
       }
-      if (isActivePlay(state)) {
-        spinTimer -= dt;
-        if (spinTimer <= 0) {
-          spinTimer = 3.6;
-          triggerPassiveGlint();
-        }
+      if (isActivePlay(state) && (spinTimer -= dt) <= 0) {
+        spinTimer = 3.6;
+        triggerPassiveGlint();
       }
       dispatch({ type: 'tick', dt });
       tickFx(dt);
@@ -219,26 +210,25 @@ async function boot(): Promise<void> {
   app.appendChild(uiRoot);
   mountFxCanvas(app);
   preloadItems();
-  preloadAudio();
+  sfx.preloadAudio();
   uiRoot.addEventListener('pointerdown', onPointerDown);
   uiRoot.addEventListener('click', onUiClick);
-  document.addEventListener('visibilitychange', () => setBgmActive(isActivePlay(state) && !document.hidden));
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.modal.kind === 'none') dispatch({ type: 'openModal', kind: 'pause' });
-  });
-  await initSdk(
-    (m) => setPortalMuted(m),
+  document.addEventListener('visibilitychange', () => sfx.setBgmActive(isActivePlay(state) && !document.hidden));
+  window.addEventListener('keydown', onKeyDown);
+  await sdk.initSdk(
+    (m) => sfx.setPortalMuted(m),
     () => {
-      state = initGame(loadSave(readData));
+      state = initGame(loadSave(sdk.readData), 104729, INSTANT_PLAY);
       shownScore = state.score;
       paint();
     },
   );
-  state = initGame(loadSave(readData));
+  state = initGame(loadSave(sdk.readData), 104729, INSTANT_PLAY);
   shownScore = state.score;
-  setUserMuted(state.save.muted);
-  if (import.meta.env.MODE === 'qa') window.__QA__ = { state: () => state, dispatch, sdkLog };
-  loadingStop();
+  sfx.setUserMuted(state.save.muted);
+  sdk.setLive(isActivePlay(state));
+  if (import.meta.env.MODE === 'qa') window.__QA__ = { state: () => state, dispatch, sdkLog: sdk.sdkLog };
+  sdk.loadingStop();
   paint();
   startLoop();
 }

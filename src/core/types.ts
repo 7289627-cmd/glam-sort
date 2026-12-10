@@ -22,35 +22,42 @@ export type BoosterId = 'undo' | 'magnet' | 'shuffle';
 export type ThemeId = 'velvet' | 'rose' | 'sapphire' | 'emerald' | 'champagne' | 'berry';
 export type Charges = Readonly<Record<BoosterId, number>>;
 
-export type Item = {
+export type Tile = {
   readonly uid: number;
   readonly kind: ItemKind;
-};
-
-export type Cell = {
-  readonly id: number;
-  readonly stack: readonly Item[];
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly mystery: boolean;
+  readonly ice: boolean;
 };
 
 export type TrayItem = {
   readonly uid: number;
   readonly kind: ItemKind;
-  readonly fromCell: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly originZ: number;
 };
 
 export type WaveSpec = {
   readonly wave: number;
-  readonly cols: 3 | 4;
+  readonly layoutId: string;
+  readonly layoutName: string;
+  readonly cols: number;
+  readonly rows: number;
   readonly kinds: number;
   readonly triples: number;
-  readonly pinchRatio: number;
+  readonly mysteryCount: number;
+  readonly iceCount: number;
 };
 
 export type SaveState = {
-  readonly v: 7;
+  readonly v: 8;
   readonly bestScore: number;
   readonly bestWave: number;
   readonly runs: number;
+  readonly stars: number;
   readonly theme: ThemeId;
   readonly muted: boolean;
 };
@@ -66,12 +73,12 @@ export type FxEvent =
   | {
       readonly kind: 'fly';
       readonly item: ItemKind;
-      readonly fromCell: number;
+      readonly fromUid: number;
       readonly toSlot: number;
       readonly pair: boolean;
     }
-  | { readonly kind: 'reveal'; readonly cellId: number }
-  | { readonly kind: 'cellClear'; readonly cellId: number }
+  | { readonly kind: 'mysteryReveal'; readonly tileUids: readonly number[] }
+  | { readonly kind: 'iceShatter'; readonly tileUids: readonly number[] }
   | {
       readonly kind: 'pop';
       readonly item: ItemKind;
@@ -79,7 +86,7 @@ export type FxEvent =
       readonly combo: number;
       readonly pts: number;
     }
-  | { readonly kind: 'waveClear'; readonly wave: number; readonly pts: number }
+  | { readonly kind: 'waveClear'; readonly wave: number; readonly pts: number; readonly stars: number }
   | { readonly kind: 'milestone'; readonly tier: string; readonly booster: BoosterId }
   | { readonly kind: 'newBest' }
   | { readonly kind: 'shuffle' }
@@ -90,7 +97,7 @@ export type FxEvent =
 export type GameState = {
   readonly save: SaveState;
   readonly spec: WaveSpec;
-  readonly cells: readonly Cell[];
+  readonly tiles: readonly Tile[];
   readonly tray: readonly TrayItem[];
   readonly charges: Charges;
   readonly score: number;
@@ -113,7 +120,7 @@ export type GameState = {
 export type Action =
   | { readonly type: 'tick'; readonly dt: number }
   | { readonly type: 'play' }
-  | { readonly type: 'pick'; readonly cellId: number }
+  | { readonly type: 'pick'; readonly tileUid: number }
   | { readonly type: 'booster'; readonly id: BoosterId; readonly free?: boolean }
   | { readonly type: 'revive' }
   | { readonly type: 'giveUp' }

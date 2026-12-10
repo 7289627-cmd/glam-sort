@@ -18,31 +18,38 @@ async function triggerPinchRevive(page: Page): Promise<void> {
     const qa = window.__QA__;
     if (!qa) return;
     while (qa.state().spec.wave < 4) qa.dispatch({ type: 'booster', id: 'magnet', free: true });
-    const seen = new Set<string>();
-    for (const c of qa.state().cells) {
-      const top = c.stack[0];
-      if (!top || seen.has(top.kind)) continue;
-      seen.add(top.kind);
-      qa.dispatch({ type: 'pick', cellId: c.id });
-      if (qa.state().modal.kind === 'revive') break;
+    for (let guard = 0; guard < 30 && qa.state().modal.kind !== 'revive'; guard += 1) {
+      const s = qa.state();
+      const counts = new Map<string, number>();
+      for (const it of s.tray) counts.set(it.kind, (counts.get(it.kind) ?? 0) + 1);
+      const isFree = (a: (typeof s.tiles)[number]): boolean =>
+        !a.ice && !s.tiles.some((b) => b.z > a.z && Math.abs(b.x - a.x) < 2 && Math.abs(b.y - a.y) < 2);
+      const next = s.tiles.find((t) => isFree(t) && (counts.get(t.kind) ?? 0) < 2);
+      if (!next) break;
+      qa.dispatch({ type: 'pick', tileUid: next.uid });
     }
   });
 }
 
 async function verifyPersistentDomTap(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    document.querySelector('[data-cell-box="3"] .item-img')?.setAttribute('data-keep', '1');
+  const keeperUid = await page.evaluate(() => {
+    const node = document.querySelector<HTMLElement>('.tile-card:not(.guide)');
+    node?.querySelector('.tile-img')?.setAttribute('data-keep', '1');
+    return node?.dataset['tile'] ?? '';
   });
-  await page.locator('.item-btn.guide').first().click();
-  const res = await page.evaluate(() => ({
-    kept: document.querySelector('[data-cell-box="3"] .item-img')?.getAttribute('data-keep') === '1',
-    trayCount: window.__QA__?.state().tray.length ?? -1,
-  }));
-  expect(res.kept, 'untouched cells must never rebuild DOM').toBe(true);
-  expect(res.trayCount, 'single tap picks exactly 1 item').toBe(1);
+  await page.locator('.tile-card.guide').first().click();
+  const res = await page.evaluate(
+    (uid) => ({
+      kept: document.querySelector(`[data-tile="${uid}"] .tile-img`)?.getAttribute('data-keep') === '1',
+      trayCount: window.__QA__?.state().tray.length ?? -1,
+    }),
+    keeperUid,
+  );
+  expect(res.kept, 'untouched 3D tiles must never rebuild DOM').toBe(true);
+  expect(res.trayCount, 'single tap picks exactly 1 tile').toBe(1);
 }
 
-test('Block-Blast Start -> Wave 1 -> Big 4x4 Wave 2 -> Settings/Themes -> Near-Miss Revive', async ({ page }) => {
+test('Widescreen 3D Boutique Pyramid -> Runway Diamond (Mystery) -> Twin Mirrors (Ice) -> Revive', async ({ page }) => {
   const errs: string[] = [];
   page.on('pageerror', (e) => errs.push(e.message));
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -50,40 +57,43 @@ test('Block-Blast Start -> Wave 1 -> Big 4x4 Wave 2 -> Settings/Themes -> Near-M
 
   await expect(page.locator('.title-screen')).toBeVisible();
   await assertAllImagesLoaded(page);
-  await page.screenshot({ path: 'qa-artifacts/v5-00-title.png' });
-
   await page.locator('[data-act="play"]').click();
-  await expect(page.locator('.cabinet.grid-3 .cell')).toHaveCount(9);
+
+  await expect(page.locator('.tile-card')).toHaveCount(21);
+  await expect(page.locator('.left-panel')).toBeVisible();
+  await expect(page.locator('.right-panel')).toBeVisible();
   await page.waitForTimeout(420);
-  await page.screenshot({ path: 'qa-artifacts/v5-01-wave1.png' });
+  await page.screenshot({ path: 'qa-artifacts/cg-01-desktop-stage1.png' });
 
   await verifyPersistentDomTap(page);
-  for (let i = 0; i < 2; i += 1) await page.locator('.item-btn.guide').first().click();
-  for (let k = 0; k < 5; k += 1) {
+  for (let i = 0; i < 2; i += 1) await page.locator('.tile-card.guide').first().click();
+  for (let k = 0; k < 6; k += 1) {
     await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
     await page.waitForTimeout(20);
   }
-  await expect(page.locator('.cabinet.grid-4 .cell')).toHaveCount(16);
+  await expect(page.locator('.tile-card')).toHaveCount(30);
+  await expect(page.locator('.tile-card.mystery').first()).toBeVisible();
   await page.waitForTimeout(450);
   await assertAllImagesLoaded(page);
-  await page.screenshot({ path: 'qa-artifacts/v5-02-wave2-4x4.png' });
+  await page.screenshot({ path: 'qa-artifacts/cg-02-desktop-stage2-diamond.png' });
 
-  await page.locator('[data-act="pause"]').click();
-  await expect(page.locator('.theme-grid .theme-tile')).toHaveCount(6);
-  await page.waitForTimeout(220);
-  await page.screenshot({ path: 'qa-artifacts/v5-03-settings.png' });
-  await page.locator('[data-act="resume"]').click();
+  for (let k = 0; k < 10; k += 1) {
+    await page.evaluate(() => window.__QA__?.dispatch({ type: 'booster', id: 'magnet', free: true }));
+    await page.waitForTimeout(20);
+  }
+  await expect(page.locator('.tile-card.iced').first()).toBeVisible();
+  await page.waitForTimeout(420);
+  await page.screenshot({ path: 'qa-artifacts/cg-03-desktop-stage3-ice.png' });
 
   await triggerPinchRevive(page);
   await expect(page.locator('.pill-tag.warn')).toHaveText('TRAY FULL');
   await page.waitForTimeout(240);
-  await page.screenshot({ path: 'qa-artifacts/v5-04-revive.png' });
   await page.locator('[data-act="reviveFree"], [data-act="reviveAd"]').first().click();
   await expect(page.locator('.modal-backdrop')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
-test('multi-viewport phone + split fit sweep: Title + Big 4x4 Board + Studio Boosters', async ({ page }) => {
+test('multi-viewport phone + split fit sweep: 3D Layered Board + 7-Slot Tray + Boosters', async ({ page }) => {
   for (const [name, w, h] of [
     ['phone-390x844', 390, 844],
     ['se-375x667', 375, 667],
@@ -91,17 +101,16 @@ test('multi-viewport phone + split fit sweep: Title + Big 4x4 Board + Studio Boo
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/?qa=1');
-    if (name === 'phone-390x844') await page.screenshot({ path: 'qa-artifacts/v5-title-phone-390x844.png' });
     await page.locator('[data-act="play"]').click();
     await page.evaluate(() => {
       const qa = window.__QA__;
       if (!qa) return;
       while (qa.state().spec.wave < 2) qa.dispatch({ type: 'booster', id: 'magnet', free: true });
     });
-    await expect(page.locator('.cabinet.grid-4 .cell')).toHaveCount(16);
-    await page.waitForTimeout(450);
+    await expect(page.locator('.tile-card')).toHaveCount(30);
+    await page.waitForTimeout(420);
     await assertAllImagesLoaded(page);
-    await page.screenshot({ path: `qa-artifacts/v5-fit-${name}.png` });
+    await page.screenshot({ path: `qa-artifacts/cg-fit-${name}.png` });
     const dock = await page.locator('.dock').boundingBox();
     expect(dock, `${name} dock`).not.toBeNull();
     if (dock) expect(dock.y + dock.height, `${name} fits cleanly`).toBeLessThanOrEqual(h + 2);
