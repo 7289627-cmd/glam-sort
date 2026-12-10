@@ -1,4 +1,4 @@
-name: Build Store Releases (Android AAB + iOS Archive + Web Zips)
+name: Build Store Releases (Android AAB + iOS App Store Upload + Web Zips)
 
 on:
   workflow_dispatch:
@@ -7,6 +7,10 @@ on:
         description: 'Use Google Test Ad IDs? (1 = test, 0 = production)'
         required: true
         default: '0'
+      ios_build_number:
+        description: 'iOS CFBundleVersion / Android versionCode (increment each upload)'
+        required: true
+        default: '1'
 
 jobs:
   web-zips:
@@ -45,6 +49,10 @@ jobs:
           VITE_ADMOB_INTERSTITIAL_ANDROID: ${{ secrets.VITE_ADMOB_INTERSTITIAL_ANDROID || 'ca-app-pub-7995698985657421/2941920039' }}
           VITE_ADMOB_REWARDED_ANDROID: ${{ secrets.VITE_ADMOB_REWARDED_ANDROID || 'ca-app-pub-7995698985657421/8002675028' }}
         run: npm run build:mobile && npx cap sync android
+      - name: Bump Android versionCode
+        env:
+          BUILD_NUM: ${{ inputs.ios_build_number }}
+        run: sed -i "s/versionCode [0-9]*/versionCode ${BUILD_NUM}/" android/app/build.gradle
       - name: Inject production Android AdMob App ID (if secret provided)
         env:
           APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
@@ -96,11 +104,55 @@ jobs:
           if [ -n "$APP_ID" ]; then
             /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $APP_ID" ios/App/App/Info.plist
           fi
-      - name: Archive iOS app (unsigned check unless Apple signing secrets configured)
+      - name: Archive iOS app
         working-directory: ios/App
+        env:
+          BUILD_NUM: ${{ inputs.ios_build_number }}
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
-            -archivePath build/GlamSort.xcarchive archive CODE_SIGNING_ALLOWED=NO
+            CURRENT_PROJECT_VERSION="$BUILD_NUM" DEVELOPMENT_TEAM="GFV2WKFK58" \
+            -archivePath build/GlamSort.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Cloud-Sign & Upload to App Store Connect (when ASC API Key secrets are set)
+        working-directory: ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "ASC_KEY_* secrets not set yet — skipping App Store Connect upload."
+            exit 0
+          fi
+          mkdir -p "$HOME/.private_keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          cat > build/ExportOptions.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>destination</key>
+            <string>upload</string>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>GFV2WKFK58</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath build/GlamSort.xcarchive \
+            -exportPath build/export \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - uses: actions/upload-artifact@v4
         with:
           name: glam-sort-ios-xcarchive
