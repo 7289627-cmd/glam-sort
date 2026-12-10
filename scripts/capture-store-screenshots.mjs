@@ -8,63 +8,72 @@ const PLAY_DIR = path.resolve('releases/store-art/google-play-screenshots');
 fs.mkdirSync(APPLE_DIR, { recursive: true });
 fs.mkdirSync(PLAY_DIR, { recursive: true });
 
-async function readVisible(page) {
-  const btns = page.locator('.item-btn:not([hidden])');
+async function readPlayable(page) {
+  const btns = page.locator('.tile-card.playable:not(.iced):not(.mystery)');
   const count = await btns.count();
   const byKind = new Map();
   for (let i = 0; i < count; i += 1) {
     const b = btns.nth(i);
     const kind = (await b.getAttribute('aria-label')) ?? '';
-    const id = await b.getAttribute('data-cell');
-    if (kind === '' || id === null) continue;
+    const uid = await b.getAttribute('data-tile');
+    if (kind === '' || uid === null) continue;
     const list = byKind.get(kind) ?? [];
-    list.push(id);
+    list.push(uid);
     byKind.set(kind, list);
   }
   return byKind;
 }
 
-async function tapIds(page, ids) {
-  for (const id of ids) {
-    await page.locator(`[data-cell="${id}"]`).dispatchEvent('pointerdown', { isPrimary: true, button: 0 });
+async function tapUids(page, uids) {
+  for (const uid of uids) {
+    const loc = page.locator(`[data-tile="${uid}"]`);
+    if ((await loc.count()) === 0) continue;
+    await loc.dispatchEvent('pointerdown', { isPrimary: true, button: 0 });
     await page.waitForTimeout(160);
   }
 }
 
-async function reachWave2(page) {
-  for (let step = 0; step < 12; step += 1) {
-    if ((await page.locator('.cabinet.grid-4').count()) > 0) return;
-    const byKind = await readVisible(page);
+async function reachStage2(page) {
+  for (let step = 0; step < 14; step += 1) {
+    if ((await page.locator('.tile-card.mystery').count()) > 0) return;
+    const byKind = await readPlayable(page);
     let picked = null;
-    for (const [, ids] of byKind) {
-      if (ids.length >= 3) {
-        picked = ids.slice(0, 3);
+    for (const [, uids] of byKind) {
+      if (uids.length >= 3) {
+        picked = uids.slice(0, 3);
         break;
       }
     }
-    if (picked) await tapIds(page, picked);
+    if (picked) await tapUids(page, picked);
     else await page.locator('[data-act="booster"][data-arg="magnet"]').click();
     await page.waitForTimeout(180);
   }
 }
 
-function nextDistinctCell(byKind, seen) {
-  for (const [k, ids] of byKind) {
-    if (!seen.has(k) && ids[0] !== undefined) {
-      seen.add(k);
-      return ids[0];
-    }
+async function readTrayCounts(page) {
+  const imgs = page.locator('.tray-slot.filled img');
+  const n = await imgs.count();
+  const counts = new Map();
+  for (let i = 0; i < n; i += 1) {
+    const alt = (await imgs.nth(i).getAttribute('alt')) ?? '';
+    counts.set(alt, (counts.get(alt) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function nextSafeTile(byKind, counts) {
+  for (const [k, uids] of byKind) {
+    if ((counts.get(k) ?? 0) < 2 && uids[0] !== undefined) return uids[0];
   }
   return byKind.values().next().value?.[0] ?? null;
 }
 
 async function fillTrayForRevive(page) {
-  const seen = new Set();
   for (let attempt = 0; attempt < 18; attempt += 1) {
     if ((await page.locator('.pill-tag.warn').count()) > 0) return;
-    const target = nextDistinctCell(await readVisible(page), seen);
+    const target = nextSafeTile(await readPlayable(page), await readTrayCounts(page));
     if (target === null) return;
-    await tapIds(page, [target]);
+    await tapUids(page, [target]);
   }
 }
 
@@ -77,11 +86,11 @@ async function captureSet(dir, width, height, scale) {
   await page.screenshot({ path: path.join(dir, '01-start.png') });
 
   await page.locator('[data-act="play"]').click();
-  await page.waitForTimeout(550);
+  await page.waitForTimeout(650);
   await page.screenshot({ path: path.join(dir, '02-warmup.png') });
 
-  await reachWave2(page);
-  await page.waitForTimeout(650);
+  await reachStage2(page);
+  await page.waitForTimeout(750);
   await page.screenshot({ path: path.join(dir, '03-endless-4x4.png') });
 
   await page.locator('[data-act="pause"]').click();
@@ -99,5 +108,5 @@ async function captureSet(dir, width, height, scale) {
   console.warn(`[shots] Wrote 5 screenshots (${width * scale}x${height * scale}) to ${dir}`);
 }
 
-await captureSet(APPLE_DIR, 430, 932, 3); // Exact 1290x2796 Apple 6.7"/6.9" Retina PNGs!
+await captureSet(APPLE_DIR, 393, 852, 3); // Exact 1179x2556 Apple iPhone 6.5"/6.7" Retina PNGs!
 await captureSet(PLAY_DIR, 360, 640, 3); // Exact 1080x1920 Google Play 9:16 PNGs!
