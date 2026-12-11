@@ -131,3 +131,30 @@ describe('GLAM SORT! Scarcity Revive', () => {
     expect(g.modal.kind).toBe('gameover');
   });
 });
+
+it('clears every mobile formation twice by ordinary picks, including stages 6 and 8', () => {
+  for (const seed of [104729, 9973, 42]) {
+    let state = initGame(defaultSave(), seed, true);
+    for (let wave = 1; wave <= 12; wave++) {
+      const count = state.tiles.length;
+      for (let uid = 1; uid <= count; uid++) {
+        const tile = state.tiles.find((t) => t.uid === uid);
+        expect(tile && isTilePlayable(tile, state.tiles) && !tile.mystery).toBe(true);
+        state = step(state, { type: 'pick', tileUid: uid }).state;
+        expect(state.tray.length).toBeLessThan(TRAY_MAX);
+      }
+      expect(state.spec.wave).toBe(wave + 1);
+    }
+  }
+});
+
+it('undoes the last pick when grouped before a different item', () => {
+  let state = initGame(defaultSave(), 104729, true);
+  state = step(state, { type: 'pick', tileUid: 1 }).state;
+  const other = state.tiles.find((t) => t.kind !== 'latte' && isTilePlayable(t, state.tiles));
+  if (!other) throw Error('Expected another open kind');
+  for (const tileUid of [other.uid, 2]) state = step(state, { type: 'pick', tileUid }).state;
+  expect(state.tray.map((t) => t.uid)).toEqual([1, 2, other.uid]);
+  state = step(state, { type: 'booster', id: 'undo' }).state;
+  expect(state.tray.map((t) => t.uid)).toEqual([1, other.uid]);
+});

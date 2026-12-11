@@ -11,7 +11,7 @@ import type { BoosterId, ItemKind, Tile } from './types';
 
 export { cgWaveSpec };
 
-const AD_COOLDOWN = 150;
+import { handleNextStage, switchTab, togglePause } from './cg-navigation';
 const stay = (state: CgState, fx: readonly CgFxEvent[] = []): CgStepResult => ({ state, fx });
 
 export const initCgGame = (save: CgSave, dayKey: string, runSeed = 104729): CgState =>
@@ -56,7 +56,7 @@ function handleStageClear(s: CgState, fx: CgFxEvent[]): CgStepResult {
     bonusStars,
     isDaily,
   };
-  return stay({ ...scored, save, charges, modal }, fx);
+  return stay({ ...scored, save, charges, modal, pendingClear: true }, fx);
 }
 
 function resolveCgMatch(s: CgState, kind: ItemKind, slots: readonly number[], fx: CgFxEvent[]): CgStepResult {
@@ -121,31 +121,13 @@ function handleBooster(s: CgState, id: BoosterId, free: boolean): CgStepResult {
   const res = runCgBooster({ ...s, idleSec: 0 }, id, resolveCgMatch);
   if (!res) return stay(s);
   if (free) return res;
+  const bank = res.state.save.bonus;
+  const save =
+    s.charges[id] <= s.save.bonus[id] ? { ...res.state.save, bonus: { ...bank, [id]: bank[id] - 1 } } : res.state.save;
   return {
     ...res,
-    state: { ...res.state, charges: { ...res.state.charges, [id]: Math.max(0, res.state.charges[id] - 1) } },
+    state: { ...res.state, save, charges: { ...res.state.charges, [id]: Math.max(0, res.state.charges[id] - 1) } },
   };
-}
-
-function handleNextStage(s: CgState): CgStepResult {
-  const nextStage = s.mode === 'daily' ? s.save.unlockedStage : s.spec.wave + 1;
-  const fresh = loadCgBoard(s.save, {
-    stage: nextStage,
-    mode: 'journey',
-    dayKey: s.dayKey,
-    seed: (s.seed + 7919) >>> 0,
-  });
-  const wantAd = s.spec.wave >= 2 && s.adCooldown <= 0;
-  const carried: CgState = {
-    ...fresh,
-    charges: s.charges,
-    score: s.mode === 'daily' ? 0 : s.score,
-    runBestStart: s.runBestStart,
-    beatBestThisRun: s.beatBestThisRun,
-    tierIndex: s.mode === 'daily' ? 0 : s.tierIndex,
-    adCooldown: wantAd ? AD_COOLDOWN : s.adCooldown,
-  };
-  return wantAd ? { state: carried, fx: [], ad: 'midgame' } : stay(carried);
 }
 
 function handleUpgrade(s: CgState, id: StationId): CgStepResult {
@@ -158,6 +140,7 @@ function handleUpgrade(s: CgState, id: StationId): CgStepResult {
   const nextLv = cur + 1;
   const save: CgSave = {
     ...s.save,
+    bonus: { ...s.save.bonus, [reward]: s.save.bonus[reward] + 1 },
     stars: s.save.stars - cost,
     boutique: { ...s.save.boutique, [id]: nextLv },
     theme: nextLv === 1 ? st.theme : s.save.theme,
@@ -200,20 +183,26 @@ const CG_HANDLERS: Readonly<Record<CgAction['type'], (s: CgState, a: CgAction) =
           ...loadCgBoard(s.save, {
             stage: Math.max(1, Math.min(s.save.unlockedStage, a.stage)),
             mode: 'journey',
-            dayKey: s.dayKey,
+            dayKey: s.today,
             seed: (s.seed + 3571) >>> 0,
           }),
           charges: s.charges,
           adCooldown: s.adCooldown,
         })
       : stay(s),
-  startDaily: (s) =>
+  refreshDay: (s, a) => (a.type === 'refreshDay' ? stay({ ...s, today: a.dayKey }) : stay(s)),
+  startDaily: (s, a) =>
     stay({
-      ...loadCgBoard(s.save, { stage: 1, mode: 'daily', dayKey: s.dayKey, seed: s.seed }),
+      ...loadCgBoard(s.save, {
+        stage: 1,
+        mode: 'daily',
+        dayKey: a.type === 'startDaily' ? (a.dayKey ?? s.today) : s.today,
+        seed: s.seed,
+      }),
       charges: s.charges,
       adCooldown: s.adCooldown,
     }),
-  switchTab: (s, a) => (a.type === 'switchTab' ? stay({ ...s, tab: a.tab, modal: { kind: 'none' } }) : stay(s)),
+  switchTab: (s, a) => (a.type === 'switchTab' ? switchTab(s, a.tab) : stay(s)),
   upgradeStation: (s, a) => (a.type === 'upgradeStation' ? handleUpgrade(s, a.id) : stay(s)),
   revive: (s) => handleRevive(s),
   giveUp: (s) =>
@@ -231,9 +220,10 @@ const CG_HANDLERS: Readonly<Record<CgAction['type'], (s: CgState, a: CgAction) =
         { ...s.save, runs: s.save.runs + 1 },
         { stage: s.spec.wave, mode: s.mode, dayKey: s.dayKey, seed: (s.seed + 7919) >>> 0 },
       ),
+      today: s.today,
       adCooldown: s.adCooldown,
     }),
-  openModal: (s, a) => (a.type === 'openModal' ? stay({ ...s, modal: { kind: a.kind } }) : stay(s)),
+  openModal: (s, a) => (a.type === 'openModal' ? togglePause(s, a.kind) : stay(s)),
   selectTheme: (s, a) =>
     a.type === 'selectTheme' && cgThemeUnlocked(s.save.boutique, a.id)
       ? stay({ ...s, save: { ...s.save, theme: a.id } })

@@ -1,18 +1,24 @@
 import type { CgSdk } from '../env';
 
 export type AdKind = 'midgame' | 'rewarded';
-export type AdOutcome = 'finished' | 'error' | 'disabled';
-type MobileAdsApi = Readonly<{
-  initMobileAds: () => Promise<void>;
-  showMobileAd: (kind: AdKind, onState: (playing: boolean) => void) => Promise<AdOutcome>;
-}>;
+export type AdOutcome = 'finished' | 'error' | 'disabled' | 'cancelled' | 'unavailable';
+import type * as mobile from './mobile-ads';
+type MobileAdsApi = typeof mobile;
+let status: 'initializing' | 'ready' | 'unavailable' = 'unavailable';
+let inFlight = false;
+let painted = false;
+export const hasPrivacyOptions = (): boolean => mobileMod?.hasPrivacyOptions() ?? false;
+export async function showPrivacyOptions(): Promise<void> {
+  await mobileMod?.showPrivacyOptions();
+}
 let sdk: CgSdk | null = null;
 let mobileMod: MobileAdsApi | null = null;
 let [adblock, live] = [false, false];
 const log: string[] = [];
-const adsOn = (): boolean => import.meta.env.VITE_ADS !== 'off';
+const adsOn = (): boolean => import.meta.env.VITE_ADS === 'on';
 export const sdkLog = (): readonly string[] => log;
-export const canRewarded = (): boolean => adsOn() && !adblock;
+export const canRewarded = (): boolean =>
+  adsOn() && !adblock && (mobileMod?.adsReady() ?? (status === 'ready' && sdk?.ad?.requestAd !== undefined));
 
 function wireSdk(raw: CgSdk, onMute: (m: boolean) => void, onAuth: () => void): void {
   if (raw.game?.settings?.muteAudio === true) onMute(true);
@@ -35,28 +41,40 @@ async function initMobile(): Promise<void> {
 
 async function initCrazyGames(raw: CgSdk, onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
   try {
-    await Promise.race([
-      raw.init ? raw.init() : Promise.resolve(),
-      new Promise<void>((r) => window.setTimeout(r, 3000)),
+    if (!raw.init) throw Error('Missing SDK init');
+    adblock = await Promise.race([
+      raw.init().then(() => checkAdblock(raw)),
+      new Promise<never>((_, reject) => window.setTimeout(() => reject(Error('SDK timeout')), 3000)),
     ]);
     sdk = raw;
     log.push('init', 'loadingStart');
     raw.game?.loadingStart?.();
     wireSdk(raw, onMute, onAuth);
-    adblock = await checkAdblock(raw);
+    status = 'ready';
   } catch {
+    status = 'unavailable';
     sdk = null;
     log.push('standalone');
   }
 }
 
 export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void): Promise<void> {
+  status = 'initializing';
+  painted = false;
+  sdk = null;
+  live = false;
   if (import.meta.env.VITE_PORTAL === 'mobile') {
-    await initMobile();
+    try {
+      await initMobile();
+      status = 'ready';
+    } catch {
+      status = 'unavailable';
+    }
     return;
   }
   const raw = window.CrazyGames?.SDK;
   if (!raw || raw.environment === 'disabled') {
+    status = 'unavailable';
     log.push('standalone');
     return;
   }
@@ -65,6 +83,7 @@ export async function initSdk(onMute: (m: boolean) => void, onAuth: () => void):
 
 export function loadingStop(): void {
   sdk?.game?.loadingStop?.();
+  painted = true;
   log.push('loadingStop');
 }
 
@@ -74,13 +93,12 @@ export function happytime(): void {
 }
 
 export function setLive(next: boolean): void {
-  if (next === live) return;
+  if (!painted || next === live) return;
   live = next;
   log.push(next ? 'gameplayStart' : 'gameplayStop');
   const g = sdk?.game;
-  if (!g) return;
-  if (next) g.gameplayStart?.();
-  else g.gameplayStop?.();
+  const event = next ? 'gameplayStart' : 'gameplayStop';
+  g?.[event]?.();
 }
 
 export function readData(k: string): string | null {
@@ -100,27 +118,36 @@ export function writeData(k: string, v: string): void {
   }
 }
 
-export function requestAd(kind: AdKind, onState: (playing: boolean) => void): Promise<AdOutcome> {
-  if (!adsOn() || (kind === 'rewarded' && adblock)) return Promise.resolve('disabled');
-  if (mobileMod) {
-    log.push(`ad:${kind}:mobile`);
-    return mobileMod.showMobileAd(kind, onState);
-  }
+function portalAd(kind: AdKind, onState: (playing: boolean) => void): Promise<AdOutcome> {
   const ad = sdk?.ad;
-  if (!ad?.requestAd) {
-    log.push(`ad:${kind}:sim`);
-    return Promise.resolve('finished');
-  }
-  log.push(`ad:${kind}`);
-  return new Promise<AdOutcome>((res) => {
-    const end = (o: AdOutcome): void => {
+  if (!ad?.requestAd) return Promise.resolve('disabled');
+  return new Promise<AdOutcome>((resolve) => {
+    let ended = false;
+    const end = (out: AdOutcome): void => {
+      if (ended) return;
+      ended = true;
+      window.clearTimeout(timer);
       onState(false);
-      res(o);
+      resolve(out);
     };
-    ad.requestAd?.(kind, {
-      adStarted: () => onState(true),
-      adFinished: () => end('finished'),
-      adError: () => end('error'),
-    });
+    const timer = window.setTimeout(() => end('error'), 180000);
+    onState(true);
+    try {
+      ad.requestAd?.(kind, { adFinished: () => end('finished'), adError: () => end('error') });
+    } catch {
+      end('error');
+    }
   });
+}
+
+export async function requestAd(kind: AdKind, onState: (playing: boolean) => void): Promise<AdOutcome> {
+  if (inFlight || !adsOn() || status !== 'ready' || adblock) return 'disabled';
+  inFlight = true;
+  log.push(`ad:${kind}`);
+  try {
+    if (mobileMod) return await mobileMod.showMobileAd(kind, onState);
+    return await portalAd(kind, onState);
+  } finally {
+    inFlight = false;
+  }
 }

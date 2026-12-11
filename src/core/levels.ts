@@ -1,4 +1,13 @@
-import { isPosBlocked, isTileBlocked, layoutForWave } from './layouts';
+import {
+  ensurePlayableBoard,
+  shatterIceTiles,
+  findTriple,
+  insertGrouped,
+  revealUnblockedMystery,
+  TRAY_MAX,
+} from './pick-rules';
+import type { TrayItem } from './types';
+import { isTilePlayable, isPosBlocked, isTileBlocked, layoutForWave } from './layouts';
 import type { SlotPos } from './layouts';
 import type { ItemKind, Tile, WaveSpec } from './types';
 
@@ -125,6 +134,40 @@ function sortRenderOrder(tiles: readonly Tile[]): readonly Tile[] {
   });
 }
 
+// UIDs encode the peel order. Preserve render order for stable ice tie breaks.
+function obstructingIce(board: readonly Tile[]): number | null {
+  let tiles = board;
+  let tray: readonly TrayItem[] = [];
+  for (let uid = 1; uid <= board.length; uid++) {
+    const t = tiles.find((tile) => tile.uid === uid);
+    if (!t || tray.length >= TRAY_MAX) throw Error('Invalid peel sequence');
+    if (t.ice) return uid;
+    if (!isTilePlayable(t, tiles)) throw Error('Blocked peel sequence');
+    [tray] = insertGrouped(tray, { uid, kind: t.kind, originX: t.x, originY: t.y, originZ: t.z });
+    tiles = revealUnblockedMystery(
+      tiles.filter((tile) => tile !== t),
+      [],
+    );
+    const triple = findTriple(tray);
+    if (triple) {
+      tray = tray.filter((_, i) => !triple[1].includes(i));
+      tiles = shatterIceTiles(tiles, 2, []);
+    }
+    tiles = ensurePlayableBoard(tiles, []);
+  }
+  if (tray.length !== 0) throw Error('Incomplete peel sequence');
+  return null;
+}
+
+function safeBoard(board: readonly Tile[]): readonly Tile[] {
+  let tiles = sortRenderOrder(board);
+  for (;;) {
+    const uid = obstructingIce(tiles);
+    if (uid === null) return tiles;
+    tiles = tiles.map((t) => (t.uid === uid ? { ...t, ice: false } : t));
+  }
+}
+
 // Mathematically 100%-solvable reverse-peel generator:
 // Each triple is peeled 3 sequential unblocked slots at a time, guaranteeing at least one valid clear sequence.
 export function buildBoardFromLayout(
@@ -150,7 +193,7 @@ export function buildBoardFromLayout(
     }
   }
   const [decorated, sFinal] = assignTwists(built, spec, s);
-  return [sortRenderOrder(decorated), sFinal, uid];
+  return [safeBoard(decorated), sFinal, uid];
 }
 
 export function buildBoard(spec: WaveSpec, seed: number): readonly [readonly Tile[], number, number] {

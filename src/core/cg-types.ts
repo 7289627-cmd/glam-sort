@@ -5,6 +5,7 @@ export type CgMode = 'journey' | 'daily';
 export type CgTab = 'play' | 'map' | 'boutique';
 
 export type CgSave = {
+  readonly bonus: Charges;
   readonly v: 9;
   readonly bestScore: number;
   readonly unlockedStage: number;
@@ -42,6 +43,8 @@ export type CgState = {
   readonly save: CgSave;
   readonly mode: CgMode;
   readonly tab: CgTab;
+  readonly pendingClear: boolean;
+  readonly today: string;
   readonly dayKey: string;
   readonly spec: WaveSpec;
   readonly tiles: readonly Tile[];
@@ -70,7 +73,8 @@ export type CgAction =
   | { readonly type: 'booster'; readonly id: BoosterId; readonly free?: boolean }
   | { readonly type: 'nextStage' }
   | { readonly type: 'startStage'; readonly stage: number }
-  | { readonly type: 'startDaily' }
+  | { readonly type: 'refreshDay'; readonly dayKey: string }
+  | { readonly type: 'startDaily'; readonly dayKey?: string }
   | { readonly type: 'switchTab'; readonly tab: CgTab }
   | { readonly type: 'upgradeStation'; readonly id: StationId }
   | { readonly type: 'revive' }

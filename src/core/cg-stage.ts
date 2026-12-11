@@ -43,11 +43,17 @@ export function loadCgBoard(save: CgSave, opts: LoadCgOpts): CgState {
     save,
     mode: opts.mode,
     tab: 'play',
+    pendingClear: false,
+    today: opts.dayKey,
     dayKey: opts.dayKey,
     spec,
     tiles,
     tray: [],
-    charges: START_CHARGES,
+    charges: {
+      undo: START_CHARGES.undo + save.bonus.undo,
+      magnet: START_CHARGES.magnet + save.bonus.magnet,
+      shuffle: START_CHARGES.shuffle + save.bonus.shuffle,
+    },
     score: 0,
     runBestStart: save.bestScore,
     beatBestThisRun: false,
@@ -66,7 +72,23 @@ export function loadCgBoard(save: CgSave, opts: LoadCgOpts): CgState {
   };
 }
 
+function monthLength(year: number, month: number): number {
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 31;
+}
+function yesterdayUtc(key: string): string {
+  const year = Number(key.slice(0, 4)),
+    month = Number(key.slice(5, 7)),
+    day = Number(key.slice(8));
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const y = day === 1 && month === 1 ? year - 1 : year;
+  const m = day === 1 ? prevMonth : month;
+  const d = day === 1 ? monthLength(year, prevMonth) : day - 1;
+  return [String(y).padStart(4, '0'), String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+}
+
 export function buildClearSave(s: CgState, stars: number, bonusStars: number): CgSave {
+  const streak = s.save.dailyDoneDay === yesterdayUtc(s.dayKey) ? s.save.dailyStreak + 1 : 1;
   const isDaily = s.mode === 'daily';
   const key = String(s.spec.wave);
   const bestForStage = Math.max(s.save.stageStars[key] ?? 0, stars);
@@ -77,7 +99,8 @@ export function buildClearSave(s: CgState, stars: number, bonusStars: number): C
     stars: s.save.stars + stars + bonusStars,
     totalStarsEarned: s.save.totalStarsEarned + stars + bonusStars,
     dailyDoneDay: isDaily ? s.dayKey : s.save.dailyDoneDay,
-    dailyStreak: bonusStars > 0 ? s.save.dailyStreak + 1 : s.save.dailyStreak,
+    bonus: bonusStars > 0 ? { ...s.save.bonus, magnet: s.save.bonus.magnet + 1 } : s.save.bonus,
+    dailyStreak: bonusStars > 0 ? streak : s.save.dailyStreak,
   };
 }
 

@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
-type Portal = 'crazygames' | 'standalone';
+type Portal = 'crazygames' | 'standalone' | 'mobile';
 
 const CRAZYGAMES_SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 
@@ -14,6 +14,7 @@ function readVar(key: string, env: Readonly<Record<string, string>>, fallback: s
 
 function resolvePortal(mode: string, env: Readonly<Record<string, string>>): Portal {
   const raw = readVar('VITE_PORTAL', env, mode).toLowerCase();
+  if (raw === 'mobile') return 'mobile';
   return raw.startsWith('crazygames') ? 'crazygames' : 'standalone';
 }
 

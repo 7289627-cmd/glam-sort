@@ -10,10 +10,10 @@ on:
       ios_build_number:
         description: 'iOS CFBundleVersion / Android versionCode (increment each upload)'
         required: true
-        default: '1'
+        default: '3'
 
 jobs:
-  web-zips:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,18 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build:cg && npm run build:cg-basic && npm run build:itch && npm run package
+      - run: npm run lint && npx tsc --noEmit && npm run test:unit
+  web-zips:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:mobile && npm run build:cg && npm run build:cg-basic && npm run build:itch && npm run package && npm run size
       - uses: actions/upload-artifact@v4
         with:
           name: web-release-zips
@@ -31,6 +42,7 @@ jobs:
             releases/store-art/*
 
   android-aab:
+    needs: quality
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +95,7 @@ jobs:
           path: android/app/build/outputs/bundle/release/*.aab
 
   ios-build:
+    needs: quality
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

@@ -37,6 +37,7 @@ export type TrayItem = {
   readonly kind: ItemKind;
   readonly originX: number;
   readonly originY: number;
+  readonly pickSeq: number;
   readonly originZ: number;
 };
 

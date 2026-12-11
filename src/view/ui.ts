@@ -26,13 +26,22 @@ function ensureStudio(root: HTMLElement, layoutKey: string): HTMLElement | null 
   return root.querySelector<HTMLElement>('[data-studio-layout]');
 }
 
-function syncModal(root: HTMLElement, s: GameState, canAd: boolean): void {
+function syncModal(root: HTMLElement, s: GameState, opts: SyncOpts): void {
+  const { canAd, privacyOptions } = opts;
   const layer = root.querySelector<HTMLElement>('[data-modal-layer]');
   if (!layer) return;
-  const mSig = JSON.stringify([s.modal, s.save.theme, s.save.muted, s.save.bestScore, s.save.stars, canAd]);
+  const mSig = JSON.stringify([
+    s.modal,
+    s.save.theme,
+    s.save.muted,
+    s.save.bestScore,
+    s.save.stars,
+    privacyOptions,
+    canAd,
+  ]);
   if (layer.dataset['msig'] === mSig) return;
   layer.dataset['msig'] = mSig;
-  layer.innerHTML = renderOverlayModal(s, canAd);
+  layer.innerHTML = renderOverlayModal(s, canAd, privacyOptions);
 }
 
 export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number): void {
@@ -41,7 +50,7 @@ export function patchLiveHud(root: HTMLElement, s: GameState, shownScore: number
   patchSidePanelsLive(root, s, shownScore);
 }
 
-export type SyncOpts = Readonly<{ canAd: boolean; shownScore: number; deal: boolean }>;
+export type SyncOpts = Readonly<{ privacyOptions: boolean; canAd: boolean; shownScore: number; deal: boolean }>;
 
 export function syncApp(root: HTMLElement, s: GameState, opts: SyncOpts): void {
   if (s.modal.kind === 'title') {
@@ -60,5 +69,5 @@ export function syncApp(root: HTMLElement, s: GameState, opts: SyncOpts): void {
   patchBoosters(studio, s, opts.canAd);
   patchHudAndBar(studio, s, opts.shownScore);
   patchSidePanels(studio, s, opts.shownScore);
-  syncModal(root, s, opts.canAd);
+  syncModal(root, s, opts);
 }

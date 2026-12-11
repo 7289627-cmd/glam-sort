@@ -57,7 +57,7 @@ function renderThemeRow(s: GameState): string {
   }).join('');
 }
 
-function renderPause(s: GameState): string {
+function renderPause(s: GameState, options: boolean): string {
   const muteLabel = s.save.muted ? 'Sound: OFF' : 'Sound: ON';
   const privacy =
     import.meta.env.VITE_PORTAL === 'mobile'
@@ -74,18 +74,19 @@ function renderPause(s: GameState): string {
         <button type="button" class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
         <button type="button" class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
       </div>
-    </div>${privacy}
+    </div>${options ? '<button type="button" class="cta-btn ghost" data-act="privacyOptions">Privacy Options</button>' : ''}${privacy}
   </div></div>`;
 }
 
-type ModalFn = (s: GameState, canAd: boolean) => string;
+type ModalFn = (s: GameState, canAd: boolean, options: boolean) => string;
 
 const RENDERERS: Readonly<Record<Modal['kind'], ModalFn>> = {
   revive: (s, canAd) => (s.modal.kind === 'revive' ? renderRevive(s, s.modal, canAd) : ''),
   gameover: (s) => (s.modal.kind === 'gameover' ? renderGameOver(s, s.modal) : ''),
-  pause: (s) => renderPause(s),
+  pause: (s, _, options) => renderPause(s, options),
   title: () => '',
   none: () => '',
 };
 
-export const renderOverlayModal = (s: GameState, canAd: boolean): string => RENDERERS[s.modal.kind](s, canAd);
+export const renderOverlayModal = (s: GameState, canAd: boolean, options: boolean): string =>
+  RENDERERS[s.modal.kind](s, canAd, options);

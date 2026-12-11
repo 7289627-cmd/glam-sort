@@ -2,27 +2,8 @@ import { isTileBlocked } from './layouts';
 import { shuffleWithSeed } from './levels';
 import type { BoosterId, FxEvent, GameState, ItemKind, StepResult, Tile, TrayItem } from './types';
 
-export function insertGrouped(tray: readonly TrayItem[], item: TrayItem): readonly [readonly TrayItem[], number] {
-  let idx = -1;
-  for (let i = tray.length - 1; i >= 0; i -= 1) {
-    if (tray[i]?.kind === item.kind) {
-      idx = i + 1;
-      break;
-    }
-  }
-  const at = idx === -1 ? tray.length : idx;
-  return [[...tray.slice(0, at), item, ...tray.slice(at)], at];
-}
-
-export function findTriple(tray: readonly TrayItem[]): readonly [ItemKind, readonly number[]] | null {
-  for (let i = 0; i <= tray.length - 3; i += 1) {
-    const a = tray[i];
-    if (a && tray[i + 1]?.kind === a.kind && tray[i + 2]?.kind === a.kind) {
-      return [a.kind, [i, i + 1, i + 2]];
-    }
-  }
-  return null;
-}
+import { findTriple, insertGrouped, revealUnblockedMystery } from './pick-rules';
+export { findTriple, insertGrouped, revealUnblockedMystery };
 
 export function cmpTile(a: Tile, b: Tile): number {
   if (a.z !== b.z) return a.z - b.z;
@@ -48,24 +29,11 @@ export function returnItemToBoard(tiles: readonly Tile[], t: TrayItem): readonly
   return sortTiles([...tiles, restored]);
 }
 
-export function revealUnblockedMystery(tiles: readonly Tile[], fx: FxEvent[]): readonly Tile[] {
-  const revealed: number[] = [];
-  const next = tiles.map((t) => {
-    if (t.mystery && !isTileBlocked(t, tiles)) {
-      revealed.push(t.uid);
-      return { ...t, mystery: false };
-    }
-    return t;
-  });
-  if (revealed.length > 0) fx.push({ kind: 'mysteryReveal', tileUids: revealed });
-  return next;
-}
-
 export function applyUndo(s: GameState): StepResult | null {
-  const last = s.tray[s.tray.length - 1];
+  const last = s.tray.find((t) => t.pickSeq === Math.max(...s.tray.map((i) => i.pickSeq)));
   if (!last) return null;
   const tiles = returnItemToBoard(s.tiles, last);
-  return { state: { ...s, tiles, tray: s.tray.slice(0, -1) }, fx: [{ kind: 'undo' }] };
+  return { state: { ...s, tiles, tray: s.tray.filter((t) => t !== last) }, fx: [{ kind: 'undo' }] };
 }
 
 function pickMagnetTargets(tiles: readonly Tile[], kind: ItemKind, need: number): readonly Tile[] {

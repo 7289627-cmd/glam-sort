@@ -47,7 +47,12 @@ export function renderBoutiqueRoom(s: CgState): string {
 }
 
 export function renderStagesMap(s: CgState): string {
-  const dailyDone = s.save.dailyDoneDay === s.dayKey;
+  const dailyDone = s.save.dailyDoneDay === s.today;
+  const tour = Math.floor((s.save.unlockedStage - 1) / CG_LAYOUTS.length) + 1;
+  const progress =
+    tour > 1
+      ? `<button class="cg-stage-card current" data-act="startStage" data-arg="${s.save.unlockedStage}">TOUR ${tour} · CONTINUE STAGE ${s.save.unlockedStage}</button>`
+      : '';
   const cards = CG_LAYOUTS.map((lay, i) => {
     const num = i + 1;
     const unlocked = num <= s.save.unlockedStage;
@@ -62,10 +67,10 @@ export function renderStagesMap(s: CgState): string {
   }).join('');
   return `<section class="cg-map-view" aria-label="Parisian Journey Map">
     <div class="cg-daily-banner">
-      <div><span class="cg-tag-gold">DAILY CHALLENGE · ${s.dayKey}</span><h3>DAILY ROYAL PRISM (48 TILES)</h3><p>Fresh global board every 24h · Win +5 Bonus ★ & +1 Free Magnet · Streak: ${s.save.dailyStreak}d</p></div>
+      <div><span class="cg-tag-gold">DAILY CHALLENGE · ${s.today}</span><h3>DAILY ROYAL PRISM (48 TILES)</h3><p>Fresh global board every 24h · Win +5 Bonus ★ & +1 Free Magnet · Streak: ${s.save.dailyStreak}d</p></div>
       <button type="button" class="cta-btn green cg-daily-go" data-act="startDaily">${ICON.play} ${dailyDone ? 'REPLAY DAILY' : 'PLAY DAILY (+5★)'}</button>
     </div>
-    <div class="cg-stage-grid">${cards}</div>
+    ${progress}<div class="cg-stage-grid">${cards}</div>
   </section>`;
 }
 

@@ -6,7 +6,7 @@ import { isTilePlayable } from '../../src/core/layouts';
 import type { LayoutDef } from '../../src/core/layouts';
 import { buildBoardFromLayout } from '../../src/core/levels';
 import type { ItemKind } from '../../src/core/types';
-import { defaultCgSave } from '../../src/platform/cg-save';
+import { defaultCgSave, loadCgSave } from '../../src/platform/cg-save';
 
 function countKinds(items: readonly { kind: ItemKind }[]): Map<ItemKind, number> {
   const m = new Map<ItemKind, number>();
@@ -89,4 +89,68 @@ describe('CrazyGames Stage Clear, Boutique Makeover & Daily Streak', () => {
     expect(g.save.dailyStreak).toBe(1);
     expect(g.save.stars).toBeGreaterThanOrEqual(7);
   });
+});
+
+function solve(initial: ReturnType<typeof initCgGame>) {
+  let state = initial;
+  for (let uid = 1; uid <= initial.tiles.length; uid++) {
+    const tile = state.tiles.find((t) => t.uid === uid);
+    expect(tile && isTilePlayable(tile, state.tiles) && !tile.mystery).toBe(true);
+    state = stepCg(state, { type: 'pick', tileUid: uid }).state;
+    expect(state.tray.length).toBeLessThan(7);
+  }
+  expect(state.modal.kind).toBe('clear');
+  expect(state.tiles).toHaveLength(0);
+  return state;
+}
+it('clears two full tours by ordinary picks, including stages 13 and 22', () => {
+  for (const seed of [104729, 9973, 42]) {
+    let state = initCgGame(defaultCgSave(), '2027-06-11', seed);
+    for (let stage = 1; stage <= 36; stage++) {
+      expect(state.spec.wave).toBe(stage);
+      state = stepCg(solve(state), { type: 'nextStage' }).state;
+    }
+  }
+});
+it('pins daily boards through UTC rollover and banks each consecutive reward once', () => {
+  let state = initCgGame(defaultCgSave(), '2027-06-11');
+  for (const [dayKey, streak] of [
+    ['2027-06-11', 1],
+    ['2027-06-11', 1],
+    ['2027-06-12', 2],
+    ['2027-06-16', 1],
+    ['2028-02-29', 1],
+    ['2028-03-01', 2],
+  ] as const) {
+    const daily = stepCg(state, { type: 'startDaily', dayKey }).state;
+    const next = stepCg(daily, { type: 'refreshDay', dayKey: '2028-03-02' }).state;
+    state = solve(next);
+    expect(state.save.dailyDoneDay).toBe(dayKey);
+    expect(state.save.dailyStreak).toBe(streak);
+  }
+  expect(state.save.bonus.magnet).toBe(5);
+});
+it('retains earned boosters across restarts and persists consumption', () => {
+  let state = initCgGame({ ...defaultCgSave(), stars: 1 }, '2027-06-16');
+  state = stepCg(state, { type: 'upgradeStation', id: 'espresso' }).state;
+  const saved = loadCgSave(() => JSON.stringify(state.save));
+  state = initCgGame(saved, state.dayKey);
+  for (let i = 0; i < 3; i++) state = stepCg(state, { type: 'restart' }).state;
+  expect(state.charges.undo).toBe(3);
+  for (let i = 0; i < 3; i++) {
+    state = stepCg(state, { type: 'pick', tileUid: 1 }).state;
+    state = stepCg(state, { type: 'booster', id: 'undo' }).state;
+  }
+  expect(state.save.bonus.undo).toBe(0);
+  expect(stepCg(state, { type: 'restart' }).state.charges.undo).toBe(2);
+});
+
+it('undoes the last pick when grouped before a different item', () => {
+  let state = initCgGame(defaultCgSave(), '2027-06-11');
+  const other = state.tiles.find((t) => t.kind !== 'latte' && isTilePlayable(t, state.tiles));
+  if (!other) throw Error('Expected another open kind');
+  for (const tileUid of [1, other.uid, 2]) state = stepCg(state, { type: 'pick', tileUid }).state;
+  expect(state.tray.map((t) => t.uid)).toEqual([1, 2, other.uid]);
+  state = stepCg(state, { type: 'booster', id: 'undo' }).state;
+  expect(state.tray.map((t) => t.uid)).toEqual([1, other.uid]);
 });

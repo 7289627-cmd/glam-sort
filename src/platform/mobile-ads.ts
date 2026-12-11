@@ -1,8 +1,14 @@
-import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
+import {
+  AdMob,
+  AdmobConsentStatus,
+  InterstitialAdPluginEvents as Interstitial,
+  RewardAdPluginEvents as Reward,
+} from '@capacitor-community/admob';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { Capacitor } from '@capacitor/core';
 
 export type MobileAdKind = 'midgame' | 'rewarded';
-export type MobileAdOutcome = 'finished' | 'error' | 'disabled';
+export type MobileAdOutcome = 'finished' | 'error' | 'disabled' | 'cancelled' | 'unavailable';
 
 const TEST_IDS = {
   android: {
@@ -36,47 +42,138 @@ async function requestIosTracking(): Promise<void> {
   try {
     const cur = await AdMob.trackingAuthorizationStatus();
     if (cur.status !== 'notDetermined') return;
-    await new Promise((r) => window.setTimeout(r, 900));
+    do {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    } while (document.visibilityState !== 'visible');
     await AdMob.requestTrackingAuthorization();
   } catch {
     // Non-fatal on older OS or restricted profiles
   }
 }
 
-export async function initMobileAds(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+let privacyRequired = false;
+let initialized = false;
+let busy = false;
+export const hasPrivacyOptions = (): boolean => privacyRequired;
+export const adsReady = (): boolean => ready;
+
+const requiresOptions = (status: string): boolean => status === 'REQUIRED';
+async function checkConsent(options: boolean): Promise<boolean> {
+  let info = await AdMob.requestConsentInfo();
+  privacyRequired = requiresOptions(info.privacyOptionsRequirementStatus);
+  if (!options && info.isConsentFormAvailable === true && info.status === AdmobConsentStatus.REQUIRED) {
+    info = await AdMob.showConsentForm();
+    privacyRequired = requiresOptions(info.privacyOptionsRequirementStatus);
+  }
+
+  return info.canRequestAds;
+}
+async function consentFlow(options: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform() || busy) return;
+  busy = true;
+  ready = false;
   try {
-    await requestIosTracking();
-    const consent = await AdMob.requestConsentInfo();
-    if (consent.isConsentFormAvailable === true && consent.status === AdmobConsentStatus.REQUIRED) {
-      await AdMob.showConsentForm();
-    }
-    await AdMob.initialize({
-      initializeForTesting: import.meta.env.VITE_ADMOB_TESTING !== '0',
-    });
+    if (options) await AdMob.showPrivacyOptionsForm();
+    else await requestIosTracking();
+    const allowed = await checkConsent(options);
+    if (!allowed) return;
+    if (!initialized) await AdMob.initialize({ initializeForTesting: import.meta.env.VITE_ADMOB_TESTING !== '0' });
+    initialized = true;
     ready = true;
   } catch {
     ready = false;
+  } finally {
+    busy = false;
+  }
+}
+export const initMobileAds = (): Promise<void> => consentFlow(false);
+export const showPrivacyOptions = (): Promise<void> => consentFlow(true);
+
+function failure(error: unknown): MobileAdOutcome {
+  const record = typeof error === 'object' && error !== null ? error : {};
+  const code = 'code' in record ? String(record.code) : '';
+  const message = 'message' in record ? String(record.message) : String(error);
+  if (/cancel|dismiss/i.test(code + message)) return 'cancelled';
+  if (
+    /no[ _-]?fill|no ad to show|no inventory|no ad(s)? (available|to show)|unavailable|ad not loaded/i.test(
+      code + message,
+    )
+  )
+    return 'unavailable';
+  return 'error';
+}
+
+type Session = { closed: boolean; handles: PluginListenerHandle[]; end: (result: MobileAdOutcome) => void };
+const isOpen = (session: Session): boolean => !session.closed;
+async function register(session: Session, pending: Promise<PluginListenerHandle>): Promise<void> {
+  const handle = await pending;
+  if (session.closed) await handle.remove();
+  else session.handles.push(handle);
+}
+
+async function present(kind: MobileAdKind, session: Session): Promise<void> {
+  const options = { adId: unitId(kind), isTesting: import.meta.env.VITE_ADMOB_TESTING !== '0' };
+  const { end } = session;
+  if (kind === 'rewarded') {
+    await AdMob.prepareRewardVideoAd(options);
+    if (session.closed) return;
+    let earned = false;
+    await Promise.all([
+      register(
+        session,
+        AdMob.addListener(Reward.Rewarded, () => {
+          earned = true;
+        }),
+      ),
+      register(
+        session,
+        AdMob.addListener(Reward.Dismissed, () => end(earned ? 'finished' : 'cancelled')),
+      ),
+      register(
+        session,
+        AdMob.addListener(Reward.FailedToShow, () => end('error')),
+      ),
+    ]);
+    if (isOpen(session)) await AdMob.showRewardVideoAd();
+  } else {
+    await AdMob.prepareInterstitial(options);
+    if (session.closed) return;
+    await Promise.all([
+      register(
+        session,
+        AdMob.addListener(Interstitial.Dismissed, () => end('finished')),
+      ),
+      register(
+        session,
+        AdMob.addListener(Interstitial.FailedToShow, () => end('error')),
+      ),
+    ]);
+    if (isOpen(session)) await AdMob.showInterstitial();
   }
 }
 
 export async function showMobileAd(kind: MobileAdKind, onState: (playing: boolean) => void): Promise<MobileAdOutcome> {
-  if (!Capacitor.isNativePlatform() || !ready) return 'finished';
-  const adId = unitId(kind);
-  const isTesting = import.meta.env.VITE_ADMOB_TESTING !== '0';
+  if (!ready || busy) return 'disabled';
+  busy = true;
   onState(true);
   try {
-    if (kind === 'rewarded') {
-      await AdMob.prepareRewardVideoAd({ adId, isTesting });
-      await AdMob.showRewardVideoAd();
-    } else {
-      await AdMob.prepareInterstitial({ adId, isTesting });
-      await AdMob.showInterstitial();
-    }
+    return await new Promise<MobileAdOutcome>((resolve) => {
+      const session: Session = {
+        closed: false,
+        handles: [],
+        end(result) {
+          if (session.closed) return;
+          session.closed = true;
+          window.clearTimeout(timer);
+          for (const h of session.handles) void h.remove().catch(() => undefined);
+          resolve(result);
+        },
+      };
+      const timer = window.setTimeout(() => session.end('error'), 180000);
+      void present(kind, session).catch((err: unknown) => session.end(failure(err)));
+    });
+  } finally {
+    busy = false;
     onState(false);
-    return 'finished';
-  } catch {
-    onState(false);
-    return kind === 'rewarded' ? 'finished' : 'error';
   }
 }

@@ -32,6 +32,7 @@ function renderKey(s: GameState): string {
     s.modal,
     s.save,
     sdk.canRewarded(),
+    sdk.hasPrivacyOptions(),
   ]);
 }
 
@@ -73,7 +74,7 @@ function paint(): void {
     const waveSig = state.modal.kind === 'title' ? 'title' : `${state.spec.wave}:${state.save.runs}`;
     const deal = state.modal.kind === 'none' && waveSig !== lastWaveSig;
     if (state.modal.kind !== 'title') lastWaveSig = waveSig;
-    syncApp(uiRoot, state, { canAd: sdk.canRewarded(), shownScore, deal });
+    syncApp(uiRoot, state, { privacyOptions: sdk.hasPrivacyOptions(), canAd: sdk.canRewarded(), shownScore, deal });
   } else {
     patchLiveHud(uiRoot, state, shownScore);
   }
@@ -114,7 +115,7 @@ function dispatch(a: Action): void {
 
 async function runRewarded(onDone: () => void): Promise<void> {
   const out = await sdk.requestAd('rewarded', (playing) => dispatch({ type: 'ad', playing }));
-  if (out === 'finished') onDone();
+  if (out === 'finished' || out === 'unavailable') onDone();
 }
 
 const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
@@ -131,6 +132,7 @@ function triggerBooster(arg: string): void {
 }
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
+  privacyOptions: () => void sdk.showPrivacyOptions().then(paint),
   play: () => dispatch({ type: 'play' }),
   booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
   reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
@@ -215,22 +217,15 @@ async function boot(): Promise<void> {
   uiRoot.addEventListener('click', onUiClick);
   document.addEventListener('visibilitychange', () => sfx.setBgmActive(isActivePlay(state) && !document.hidden));
   window.addEventListener('keydown', onKeyDown);
-  await sdk.initSdk(
-    (m) => sfx.setPortalMuted(m),
-    () => {
-      state = initGame(loadSave(sdk.readData), 104729, INSTANT_PLAY);
-      shownScore = state.score;
-      paint();
-    },
-  );
-  state = initGame(loadSave(sdk.readData), 104729, INSTANT_PLAY);
-  shownScore = state.score;
   sfx.setUserMuted(state.save.muted);
   sdk.setLive(isActivePlay(state));
   if (import.meta.env.MODE === 'qa') window.__QA__ = { state: () => state, dispatch, sdkLog: sdk.sdkLog };
-  sdk.loadingStop();
   paint();
   startLoop();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  await sdk.initSdk(sfx.setPortalMuted, paint);
+  sdk.loadingStop();
+  paint();
 }
 
 const isCgEdition = (): boolean =>

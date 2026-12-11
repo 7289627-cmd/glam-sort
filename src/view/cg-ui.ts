@@ -133,7 +133,7 @@ function patchCgTabs(root: HTMLElement, s: CgState): void {
     badge.textContent = String(shopCount);
   }
   const dot = root.querySelector<HTMLElement>('[data-daily-dot]');
-  if (dot) dot.hidden = s.save.dailyDoneDay === s.dayKey;
+  if (dot) dot.hidden = s.save.dailyDoneDay === s.today;
 }
 
 export function patchCgHudLive(root: HTMLElement, s: CgState, shownScore: number): void {
@@ -164,6 +164,7 @@ function syncCgSubview(root: HTMLElement, s: CgState): void {
   sub.hidden = isPlay;
   if (isPlay) return;
   const svSig = JSON.stringify([
+    s.today,
     s.tab,
     s.mode,
     s.spec.wave,

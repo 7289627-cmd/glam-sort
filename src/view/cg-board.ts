@@ -38,11 +38,19 @@ function tileAccent(t: Tile, blocked: boolean, x: CgBoardCtx): string {
   return x.idle === t.kind ? 'idle-hint' : '';
 }
 
-function createCgTileEl(t: Tile, idx: number, spec: WaveSpec): HTMLButtonElement {
+function createCgTileEl(t: Tile): HTMLButtonElement {
   const el = document.createElement('button');
   el.type = 'button';
   el.dataset['act'] = 'pick';
   el.dataset['tile'] = String(t.uid);
+  el.dataset['sig'] = '';
+  el.innerHTML = `<span class="cg-tile-face"><span class="cg-tile-sheen"></span><span class="cg-tap-hand" hidden>👆</span><img class="cg-tile-img" alt="" draggable="false" /><span class="cg-mystery-veil" hidden>${ICON.question}</span><span class="cg-ice-veil" hidden>${ICON.ice}</span></span>`;
+  return el;
+}
+function positionTile(el: HTMLButtonElement, t: Tile, idx: number, spec: WaveSpec): void {
+  const key = [t.x, t.y, t.z, spec.cols, spec.rows].join();
+  if (el.dataset['pos'] === key) return;
+  el.dataset['pos'] = key;
   el.dataset['sig'] = '';
   el.style.left = `${(t.x / (spec.cols * 2)) * 100}%`;
   el.style.top = `${(t.y / (spec.rows * 2)) * 100}%`;
@@ -52,8 +60,6 @@ function createCgTileEl(t: Tile, idx: number, spec: WaveSpec): HTMLButtonElement
   el.style.setProperty('--z', String(t.z));
   el.style.setProperty('--d', `${((t.x + t.y + t.z) * 0.21).toFixed(2)}s`);
   el.style.setProperty('--i', String(idx));
-  el.innerHTML = `<span class="cg-tile-face"><span class="cg-tile-sheen"></span><span class="cg-tap-hand" hidden>👆</span><img class="cg-tile-img" alt="" draggable="false" /><span class="cg-mystery-veil" hidden>${ICON.question}</span><span class="cg-ice-veil" hidden>${ICON.ice}</span></span>`;
-  return el;
 }
 
 function tileClass(t: Tile, blocked: boolean, accent: string, flags: readonly [boolean, boolean]): string {
@@ -134,7 +140,8 @@ export function patchCgBoard(root: HTMLElement, s: CgState, pairs: ReadonlySet<I
   for (let i = 0; i < s.tiles.length; i += 1) {
     const t = s.tiles[i];
     if (!t) continue;
-    const el = existing.get(t.uid) ?? stage.appendChild(createCgTileEl(t, i, s.spec));
+    const el = existing.get(t.uid) ?? stage.appendChild(createCgTileEl(t));
+    positionTile(el, t, i, s.spec);
     patchTileEl(el, t, ctx);
   }
 }

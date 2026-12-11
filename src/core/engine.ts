@@ -1,10 +1,11 @@
 import { findTriple, insertGrouped, returnItemToBoard, revealUnblockedMystery, runBooster } from './boosters';
-import { isTileBlocked, isTilePlayable } from './layouts';
+import { isTilePlayable } from './layouts';
 import { buildBoard, waveSpec } from './levels';
 import { themeUnlocked, tierAt, tierIndexForScore } from './meta';
 import type { Action, BoosterId, Charges, FxEvent, GameState, ItemKind, SaveState, StepResult, Tile } from './types';
 
-export const TRAY_MAX = 7;
+import { TRAY_MAX, shatterIceTiles, ensurePlayableBoard } from './pick-rules';
+export { TRAY_MAX };
 export const COMBO_WINDOW = 6.5;
 const AD_COOLDOWN = 150;
 const START_CHARGES: Charges = { undo: 1, magnet: 1, shuffle: 1 };
@@ -45,28 +46,6 @@ export const initGame = (save: SaveState, runSeed = 104729, instantPlay = false)
   modal: instantPlay ? { kind: 'none' } : { kind: 'title' },
 });
 export const isActivePlay = (s: GameState): boolean => s.modal.kind === 'none' && !s.adPlaying;
-
-function shatterIceTiles(tiles: readonly Tile[], count: number, fx: FxEvent[]): readonly Tile[] {
-  const iced = tiles.filter((t) => t.ice);
-  if (iced.length === 0) return tiles;
-  const ordered = [...iced].sort((a, b) => {
-    const ab = isTileBlocked(a, tiles) ? 1 : 0;
-    const bb = isTileBlocked(b, tiles) ? 1 : 0;
-    return ab !== bb ? ab - bb : b.z - a.z;
-  });
-  const victims = new Set(ordered.slice(0, count).map((t) => t.uid));
-  if (victims.size > 0) fx.push({ kind: 'iceShatter', tileUids: [...victims] });
-  return tiles.map((t) => (victims.has(t.uid) ? { ...t, ice: false } : t));
-}
-
-function ensurePlayableBoard(tiles: readonly Tile[], fx: FxEvent[]): readonly Tile[] {
-  if (tiles.length === 0 || tiles.some((t) => isTilePlayable(t, tiles))) return tiles;
-  const openIced = tiles.filter((t) => t.ice && !isTileBlocked(t, tiles));
-  if (openIced.length === 0) return tiles;
-  const ids = new Set(openIced.map((t) => t.uid));
-  fx.push({ kind: 'iceShatter', tileUids: [...ids] });
-  return tiles.map((t) => (ids.has(t.uid) ? { ...t, ice: false } : t));
-}
 
 function applyScoreRewards(s: GameState, score: number, fx: FxEvent[]): GameState {
   const newBest = !s.beatBestThisRun && s.runBestStart > 0 && score > s.runBestStart;

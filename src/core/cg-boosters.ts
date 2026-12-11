@@ -7,10 +7,10 @@ import type { BoosterId, FxEvent, ItemKind, Tile } from './types';
 export type CgMatchResolver = (s: CgState, kind: ItemKind, slots: readonly number[], fx: CgFxEvent[]) => CgStepResult;
 
 function applyUndo(s: CgState): CgStepResult | null {
-  const last = s.tray[s.tray.length - 1];
+  const last = s.tray.find((t) => t.pickSeq === Math.max(...s.tray.map((i) => i.pickSeq)));
   if (!last) return null;
   const tiles = returnItemToBoard(s.tiles, last);
-  return { state: { ...s, tiles, tray: s.tray.slice(0, -1) }, fx: [{ kind: 'undo' }] };
+  return { state: { ...s, tiles, tray: s.tray.filter((t) => t !== last) }, fx: [{ kind: 'undo' }] };
 }
 
 function mostFrequentInTray(tray: CgState['tray']): ItemKind | null {
@@ -82,24 +82,4 @@ export function runCgBooster(s: CgState, id: BoosterId, resolveMatch: CgMatchRes
   return applyShuffle(s);
 }
 
-export function shatterCgIce(tiles: readonly Tile[], count: number, fx: CgFxEvent[]): readonly Tile[] {
-  const iced = tiles.filter((t) => t.ice);
-  if (iced.length === 0) return tiles;
-  const ordered = [...iced].sort((a, b) => {
-    const ab = isTileBlocked(a, tiles) ? 1 : 0;
-    const bb = isTileBlocked(b, tiles) ? 1 : 0;
-    return ab !== bb ? ab - bb : b.z - a.z;
-  });
-  const victims = new Set(ordered.slice(0, count).map((t) => t.uid));
-  if (victims.size > 0) fx.push({ kind: 'iceShatter', tileUids: [...victims] });
-  return tiles.map((t) => (victims.has(t.uid) ? { ...t, ice: false } : t));
-}
-
-export function ensureCgPlayable(tiles: readonly Tile[], fx: CgFxEvent[]): readonly Tile[] {
-  if (tiles.length === 0 || tiles.some((t) => isTilePlayable(t, tiles))) return tiles;
-  const openIced = tiles.filter((t) => t.ice && !isTileBlocked(t, tiles));
-  if (openIced.length === 0) return tiles;
-  const ids = new Set(openIced.map((t) => t.uid));
-  fx.push({ kind: 'iceShatter', tileUids: [...ids] });
-  return tiles.map((t) => (ids.has(t.uid) ? { ...t, ice: false } : t));
-}
+export { shatterIceTiles as shatterCgIce, ensurePlayableBoard as ensureCgPlayable } from './pick-rules';

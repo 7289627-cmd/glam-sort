@@ -13,6 +13,7 @@ const intOr = (v: unknown, fb: number, min = 0): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.floor(v)) : fb;
 
 export const defaultCgSave = (): CgSave => ({
+  bonus: { undo: 0, magnet: 0, shuffle: 0 },
   v: 9,
   bestScore: 0,
   unlockedStage: 1,
@@ -57,9 +58,11 @@ export function loadCgSave(read: (k: string) => string | null): CgSave {
   try {
     const o: unknown = JSON.parse(raw);
     if (!isRec(o)) return fb;
+    const bonus = isRec(o['bonus']) ? o['bonus'] : {};
     const boutique = parseBoutique(o['boutique']);
     const minTotal = BOUTIQUE_STATIONS.reduce((s, st) => s + boutique[st.id], 0);
     return {
+      bonus: { undo: intOr(bonus['undo'], 0), magnet: intOr(bonus['magnet'], 0), shuffle: intOr(bonus['shuffle'], 0) },
       v: 9,
       bestScore: intOr(o['bestScore'], 0),
       unlockedStage: intOr(o['unlockedStage'], 1, 1),

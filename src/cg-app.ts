@@ -13,14 +13,7 @@ const KEY_BOOSTER: Readonly<Record<string, BoosterId>> = { z: 'undo', m: 'magnet
 const utcDayKey = (): string => new Date().toISOString().slice(0, 10);
 const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
 const asTab = (v: string): CgTab | null => (v === 'play' || v === 'map' || v === 'boutique' ? v : null);
-const THEME_MAP: Readonly<Record<string, ThemeId>> = {
-  velvet: 'velvet',
-  rose: 'rose',
-  sapphire: 'sapphire',
-  emerald: 'emerald',
-  champagne: 'champagne',
-  berry: 'berry',
-};
+const themes: readonly ThemeId[] = ['velvet', 'rose', 'sapphire', 'emerald', 'champagne', 'berry'];
 
 type CgRt = {
   state: CgState;
@@ -41,6 +34,7 @@ function pulseEl(root: HTMLElement, sel: string, cls: string, ms: number): void 
 }
 const renderKey = (s: CgState): string =>
   JSON.stringify([
+    s.today,
     s.mode,
     s.tab,
     s.spec.wave,
@@ -96,7 +90,7 @@ function dispatchCg(rt: CgRt, a: CgAction): void {
   }
   const active = isCgActivePlay(rt.state);
   sfx.setAdMuted(rt.state.adPlaying);
-  sdk.setLive(active);
+  sdk.setLive(active && !document.hidden);
   sfx.setBgmActive(active && !document.hidden);
   if (res.fx.length > 0) handleCgFx(rt, res.fx);
   if (res.ad === 'midgame') void sdk.requestAd('midgame', (playing) => dispatchCg(rt, { type: 'ad', playing }));
@@ -109,6 +103,7 @@ async function runRewarded(rt: CgRt, onDone: () => void): Promise<void> {
 }
 
 function triggerBooster(rt: CgRt, arg: string): void {
+  if (!isCgActivePlay(rt.state)) return;
   const id = asBooster(arg);
   if (id === null) return;
   if (rt.state.charges[id] > 0) dispatchCg(rt, { type: 'booster', id });
@@ -120,7 +115,7 @@ function buildActionMap(rt: CgRt): Readonly<Record<string, (el: HTMLElement) => 
     booster: (el) => triggerBooster(rt, el.dataset['arg'] ?? ''),
     nextStage: () => dispatchCg(rt, { type: 'nextStage' }),
     startStage: (el) => dispatchCg(rt, { type: 'startStage', stage: Number(el.dataset['arg'] ?? 1) }),
-    startDaily: () => dispatchCg(rt, { type: 'startDaily' }),
+    startDaily: () => dispatchCg(rt, { type: 'startDaily', dayKey: utcDayKey() }),
     switchTab: (el) => {
       const tab = asTab(el.dataset['arg'] ?? '');
       if (tab !== null) dispatchCg(rt, { type: 'switchTab', tab });
@@ -136,7 +131,7 @@ function buildActionMap(rt: CgRt): Readonly<Record<string, (el: HTMLElement) => 
     pause: () => dispatchCg(rt, { type: 'openModal', kind: 'pause' }),
     resume: () => dispatchCg(rt, { type: 'openModal', kind: 'none' }),
     selectTheme: (el) => {
-      const id = THEME_MAP[el.dataset['arg'] ?? ''];
+      const id = themes.find((theme) => theme === el.dataset['arg']);
       if (id !== undefined) dispatchCg(rt, { type: 'selectTheme', id });
     },
     mute: () => dispatchCg(rt, { type: 'mute' }),
@@ -162,13 +157,14 @@ function bindCgEvents(rt: CgRt): void {
     acts[act]?.(el);
   });
   window.addEventListener('keydown', (e) => onCgKey(rt, e));
-  document.addEventListener('visibilitychange', () => sfx.setBgmActive(isCgActivePlay(rt.state) && !document.hidden));
+  document.addEventListener('visibilitychange', () => dispatchCg(rt, { type: 'refreshDay', dayKey: utcDayKey() }));
 }
 
 const hasModifier = (e: KeyboardEvent): boolean => e.metaKey || e.ctrlKey || e.altKey;
+const canPause = (s: CgState): boolean => isCgActivePlay(s) || s.modal.kind === 'pause';
 function onCgKey(rt: CgRt, e: KeyboardEvent): void {
   if (hasModifier(e)) return;
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && canPause(rt.state)) {
     dispatchCg(rt, { type: 'openModal', kind: rt.state.modal.kind === 'pause' ? 'none' : 'pause' });
     return;
   }
@@ -177,7 +173,7 @@ function onCgKey(rt: CgRt, e: KeyboardEvent): void {
     dispatchCg(rt, { type: 'nextStage' });
     return;
   }
-  const b = isCgActivePlay(rt.state) ? KEY_BOOSTER[e.key.toLowerCase()] : undefined;
+  const b = KEY_BOOSTER[e.key.toLowerCase()];
   if (b !== undefined) triggerBooster(rt, b);
 }
 function tickGlint(rt: CgRt, dt: number): void {
@@ -210,7 +206,7 @@ function startCgLoop(rt: CgRt): void {
 export async function bootCgApp(): Promise<void> {
   const app = document.getElementById('app');
   if (!app) return;
-  const dayKey = utcDayKey();
+
   app.innerHTML = '';
   const uiRoot = document.createElement('div');
   uiRoot.className = 'ui-root cg-root';
@@ -218,7 +214,7 @@ export async function bootCgApp(): Promise<void> {
   mountFxCanvas(app);
   preloadItems();
   sfx.preloadAudio();
-  const reload = (): CgState => initCgGame(loadCgSave(sdk.readData), dayKey);
+  const reload = (): CgState => initCgGame(loadCgSave(sdk.readData), utcDayKey());
   const rt: CgRt = {
     state: reload(),
     uiRoot,
@@ -228,22 +224,26 @@ export async function bootCgApp(): Promise<void> {
     glintTimer: 3.2,
     glintCursor: 0,
   };
-  bindCgEvents(rt);
+
   await sdk.initSdk(
     (m) => sfx.setPortalMuted(m),
     () => {
       rt.state = reload();
       rt.shownScore = rt.state.score;
-      paintCg(rt);
+      sfx.setUserMuted(rt.state.save.muted);
+      dispatchCg(rt, { type: 'refreshDay', dayKey: utcDayKey() });
     },
   );
   rt.state = reload();
   sfx.setUserMuted(rt.state.save.muted);
-  sdk.setLive(isCgActivePlay(rt.state));
+
   if (import.meta.env.MODE === 'qa') {
     window.__CG_QA__ = { state: () => rt.state, dispatch: (a) => dispatchCg(rt, a), sdkLog: sdk.sdkLog };
   }
-  sdk.loadingStop();
   paintCg(rt);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  sdk.loadingStop();
+  bindCgEvents(rt);
+  sdk.setLive(isCgActivePlay(rt.state) && !document.hidden);
   startCgLoop(rt);
 }

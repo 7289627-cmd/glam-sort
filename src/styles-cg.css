@@ -722,3 +722,30 @@
   .cg-tray-slot { width: 100%; height: auto; aspect-ratio: 1; }
   .cg-stage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+@media (max-width: 1040px), (max-height: 580px) {
+  .cg-room-canvas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 12px;
+    overflow-y: auto;
+  }
+  .cg-station, .cg-station.can-buy:hover {
+    position: static;
+    transform: none;
+    justify-content: center;
+    min-width: 0;
+    padding: 8px;
+  }
+  .st-info b { white-space: normal; }
+  .st-info i, .st-cost { font-size: 11px; }
+}
+@media (max-width: 760px) {
+  .cg-room-head, .cg-daily-banner { flex-direction: column; gap: 6px; text-align: center; }
+  .cg-room-title h2 { font-size: 14px; }
+  .cg-room-prog { text-align: center; }
+  .cg-room-canvas { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px; gap: 8px; }
+  .cg-station { flex-direction: column; gap: 6px; text-align: center; }
+  .st-info { align-items: center; gap: 4px; }
+}
