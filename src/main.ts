@@ -233,4 +233,18 @@ async function boot(): Promise<void> {
   startLoop();
 }
 
-void boot();
+const isCgEdition = (): boolean =>
+  import.meta.env.VITE_PORTAL === 'crazygames' ||
+  (import.meta.env.MODE === 'qa' && new URLSearchParams(window.location.search).get('cg') === '1');
+
+async function startApp(): Promise<void> {
+  if (isCgEdition()) {
+    await import('./styles-cg.css');
+    const mod = await import('./cg-app');
+    await mod.bootCgApp();
+    return;
+  }
+  await boot();
+}
+
+void startApp();

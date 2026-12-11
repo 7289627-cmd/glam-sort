@@ -175,9 +175,28 @@ export function emitTileSparkle(tileUid: number): void {
   amb.addTrailGlint(pt[0] - 14, pt[1] - 16);
   amb.addTrailGlint(pt[0] + 16, pt[1] - 8);
 }
-
+export function emitUpgradeFx(stationId: string, tier: number, booster: string): void {
+  const pt: Pt = centerOf(`[data-station="${stationId}"]`) ?? [vw / 2, vh * 0.48];
+  amb.addRing(pt[0], pt[1], 145, '#ffd166');
+  burstAt(pt, 32, 310);
+  bigBanner(`TIER ${tier} UPGRADE!`, `+1 ${booster.toUpperCase()}`, 0.24, '#ffd166');
+}
 export function emitFx(events: readonly FxEvent[]): void {
   for (const ev of events) FX_EMIT[ev.kind]?.(ev);
+}
+
+function drawTileCard(c: CanvasRenderingContext2D, img: HTMLImageElement, [x, y]: Pt, sz: number): void {
+  const h = sz / 2;
+  c.fillStyle = '#d4a3b8';
+  c.beginPath();
+  c.roundRect(x - h, y - h + 5, sz, sz, 11);
+  c.fill();
+  [c.fillStyle, c.strokeStyle, c.lineWidth] = ['#fff9f5', '#ffd6e6', 2];
+  c.beginPath();
+  c.roundRect(x - h, y - h, sz, sz, 11);
+  c.fill();
+  c.stroke();
+  if (img.naturalWidth > 0) c.drawImage(img, x - h * 0.82, y - h * 0.82, sz * 0.82, sz * 0.82);
 }
 
 function drawFlyersAndSlams(c: CanvasRenderingContext2D, dt: number): void {
@@ -185,20 +204,20 @@ function drawFlyersAndSlams(c: CanvasRenderingContext2D, dt: number): void {
   for (const f of flyers) {
     const u = Math.min(1, f.t / f.dur);
     const e = 1 - (1 - u) * (1 - u);
-    const x = f.x0 + (f.x1 - f.x0) * e;
-    const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 68;
-    const sz = f.sz * (1 + Math.sin(u * Math.PI) * 0.24);
-    amb.addTrailGlint(x, y);
-    if (f.img.naturalWidth > 0) c.drawImage(f.img, x - sz / 2, y - sz / 2, sz, sz);
+    const pt: Pt = [f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e - Math.sin(u * Math.PI) * 76];
+    amb.addTrailGlint(pt[0], pt[1]);
+    drawTileCard(c, f.img, pt, f.sz * (1 + Math.sin(u * Math.PI) * 0.22));
   }
   slams = slams.filter((s) => (s.t += dt) < s.dur);
   for (const s of slams) {
     const u = Math.min(1, s.t / s.dur);
-    const x = s.x0 + (s.tx - s.x0) * (u * u);
-    const y = s.y0 + (s.ty - s.y0) * (u * u);
-    const sz = 60 * (1 + Math.sin(u * Math.PI) * 0.34);
-    c.globalAlpha = 1 - u * 0.6;
-    if (s.img.naturalWidth > 0) c.drawImage(s.img, x - sz / 2, y - sz / 2, sz, sz);
+    c.globalAlpha = 1 - u * 0.55;
+    drawTileCard(
+      c,
+      s.img,
+      [s.x0 + (s.tx - s.x0) * (u * u), s.y0 + (s.ty - s.y0) * (u * u)],
+      60 * (1 + Math.sin(u * Math.PI) * 0.34),
+    );
   }
   c.globalAlpha = 1;
 }

@@ -127,15 +127,19 @@ function sortRenderOrder(tiles: readonly Tile[]): readonly Tile[] {
 
 // Mathematically 100%-solvable reverse-peel generator:
 // Each triple is peeled 3 sequential unblocked slots at a time, guaranteeing at least one valid clear sequence.
-export function buildBoard(spec: WaveSpec, seed: number): readonly [readonly Tile[], number, number] {
-  const layout = layoutForWave(spec.wave);
-  const rem = [...layout.slots];
+export function buildBoardFromLayout(
+  layoutSlots: readonly SlotPos[],
+  spec: WaveSpec,
+  seed: number,
+  pinCrownLatte: boolean,
+): readonly [readonly Tile[], number, number] {
+  const rem = [...layoutSlots];
   const [shuffledPool, s0] = shuffleWithSeed(ITEM_POOL, seed);
-  const pool = spec.wave === 1 ? ITEM_POOL.slice(0, spec.kinds) : shuffledPool.slice(0, spec.kinds);
+  const pool = pinCrownLatte ? ITEM_POOL.slice(0, spec.kinds) : shuffledPool.slice(0, spec.kinds);
   const built: Tile[] = [];
-  let uid = spec.wave === 1 ? peelWaveOneCrown(rem, built, 1) : 1;
+  let uid = pinCrownLatte ? peelWaveOneCrown(rem, built, 1) : 1;
   let s = s0 ^ 0x9e3779b9;
-  let kIdx = spec.wave === 1 ? 1 : 0;
+  let kIdx = pinCrownLatte ? 1 : 0;
   while (rem.length >= 3) {
     const kind = pool[kIdx % pool.length] ?? 'latte';
     kIdx += 1;
@@ -147,4 +151,9 @@ export function buildBoard(spec: WaveSpec, seed: number): readonly [readonly Til
   }
   const [decorated, sFinal] = assignTwists(built, spec, s);
   return [sortRenderOrder(decorated), sFinal, uid];
+}
+
+export function buildBoard(spec: WaveSpec, seed: number): readonly [readonly Tile[], number, number] {
+  const layout = layoutForWave(spec.wave);
+  return buildBoardFromLayout(layout.slots, spec, seed, spec.wave === 1);
 }

@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { CgAction, CgState } from './core/cg-types';
 import type { Action, GameState } from './core/types';
 
 export type CgAdCallbacks = Readonly<{
@@ -30,6 +31,11 @@ export type QaApi = Readonly<{
   dispatch: (a: Action) => void;
   sdkLog: () => readonly string[];
 }>;
+export type CgQaApi = Readonly<{
+  state: () => CgState;
+  dispatch: (a: CgAction) => void;
+  sdkLog: () => readonly string[];
+}>;
 declare global {
   interface ImportMetaEnv {
     readonly VITE_PORTAL: string;
@@ -45,5 +51,6 @@ declare global {
   interface Window {
     CrazyGames?: Readonly<{ SDK?: CgSdk }>;
     __QA__?: QaApi;
+    __CG_QA__?: CgQaApi;
   }
 }
