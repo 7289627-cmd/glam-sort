@@ -59,6 +59,10 @@ function renderThemeRow(s: GameState): string {
 
 function renderPause(s: GameState): string {
   const muteLabel = s.save.muted ? 'Sound: OFF' : 'Sound: ON';
+  const privacy =
+    import.meta.env.VITE_PORTAL === 'mobile'
+      ? '<a class="policy-link" href="https://7289627-cmd.github.io/glam-sort/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>'
+      : '';
   return `<div class="modal-backdrop"><div class="card wide-card">
     <h2>SETTINGS</h2>
     <p class="lead">Stage ${s.spec.wave} (${s.spec.layoutName}) · Score ${s.score.toLocaleString()}</p>
@@ -70,7 +74,7 @@ function renderPause(s: GameState): string {
         <button type="button" class="cta-btn ghost" data-act="mute">${s.save.muted ? ICON.mute : ICON.vol} ${muteLabel}</button>
         <button type="button" class="cta-btn ghost" data-act="restart">${ICON.restart} New Run</button>
       </div>
-    </div>
+    </div>${privacy}
   </div></div>`;
 }
 

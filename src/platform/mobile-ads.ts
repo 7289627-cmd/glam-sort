@@ -31,9 +31,22 @@ function unitId(kind: MobileAdKind): string {
   return v !== undefined && v !== '' ? v : TEST_IDS.android[kind];
 }
 
+async function requestIosTracking(): Promise<void> {
+  if (!isIos()) return;
+  try {
+    const cur = await AdMob.trackingAuthorizationStatus();
+    if (cur.status !== 'notDetermined') return;
+    await new Promise((r) => window.setTimeout(r, 900));
+    await AdMob.requestTrackingAuthorization();
+  } catch {
+    // Non-fatal on older OS or restricted profiles
+  }
+}
+
 export async function initMobileAds(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
+    await requestIosTracking();
     const consent = await AdMob.requestConsentInfo();
     if (consent.isConsentFormAvailable === true && consent.status === AdmobConsentStatus.REQUIRED) {
       await AdMob.showConsentForm();
@@ -64,6 +77,6 @@ export async function showMobileAd(kind: MobileAdKind, onState: (playing: boolea
     return 'finished';
   } catch {
     onState(false);
-    return 'error';
+    return kind === 'rewarded' ? 'finished' : 'error';
   }
 }

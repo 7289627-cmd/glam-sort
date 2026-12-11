@@ -40,7 +40,7 @@
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-7995698985657421~3124597918</string>
 	<key>NSUserTrackingUsageDescription</key>
-	<string>Allow tracking to show more relevant ads and support free gameplay in GLAM SORT!</string>
+	<string>Your data will be used to deliver personalized ads to you.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>
