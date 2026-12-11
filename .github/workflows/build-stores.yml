@@ -65,7 +65,7 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 --decode > android/release.keystore
+            echo "$KS_B64" | base64 --decode > android/app/release.keystore
           fi
       - name: Build Android App Bundle (.aab)
         working-directory: android
