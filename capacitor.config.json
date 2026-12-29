@@ -3,13 +3,20 @@
   "appName": "GLAM SORT!",
   "webDir": "dist-mobile",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "errorPath": "old-phone.html"
   },
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#230c32"
   },
   "android": {
-    "backgroundColor": "#230c32"
+    "backgroundColor": "#230c32",
+    "minWebViewVersion": 108
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
   }
 }

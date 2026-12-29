@@ -52,6 +52,7 @@ const APP_MUST_HAVE = [
 function verifyApp(js, files) {
   for (const token of APP_MUST_HAVE) if (!js.includes(token)) throw Error('dist-mobile missing ' + token);
   if (!files.some((f) => f.endsWith('licenses.txt'))) throw Error('dist-mobile has no licenses.txt');
+  if (!files.some((f) => f.endsWith('old-phone.html'))) throw Error('dist-mobile has no page for old phones');
 }
 function verifyBundle(name, files, html) {
   verifyFirstColor(name, html);

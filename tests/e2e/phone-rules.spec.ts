@@ -51,6 +51,24 @@ for (const age of ['adult', 'unknown', 'broken'] as const) {
   });
 }
 
+test('Android: under 18 ads follow the rules for that age, and under 13 there are none', async ({ page }) => {
+  await openPhone(page, { platform: 'android', age: 'teen', consent: 'fine' });
+  await adsReady(page);
+  expect(await calls(page)).toEqual(['ask', 'requestConsentInfo', 'initialize']);
+  expect(await adRules(page)).toMatchObject({ tagForUnderAgeOfConsent: true });
+  await openPhone(page, { platform: 'android', age: 'child', consent: 'fine' });
+  await expect.poll(() => calls(page)).toEqual(['ask']);
+  await keepsNoAge(page);
+});
+
+test('A phone whose browser part is too old gets a page that says what to update', async ({ page }) => {
+  await page.goto('/phone/old-phone.html');
+  await expect(page.getByRole('heading')).toHaveText('One update, then you can play');
+  await expect(page.getByRole('link')).toHaveAttribute('href', /play\.google\.com.*com\.google\.android\.webview/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: 'qa-artifacts/old-phone.png' });
+});
+
 test('Settings has a way to report a bad ad, as Apple asks of every app with ads', async ({ page }) => {
   await openPhone(page);
   await page.locator('[data-act="pause"]').click();

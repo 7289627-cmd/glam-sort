@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Behind the clock and the gesture line. Phones with a browser part older than 140 show it as two strips. -->
+        <item name="android:windowBackground">@color/start_background</item>
     </style>
 
 

@@ -75,9 +75,9 @@ function plugIn([setup, methods]: readonly [PhoneSetup, readonly string[]]): voi
   const promises = methods.map((name) => ({ name, rtype: 'promise' }));
   const callbacks = ['addListener', 'removeListener'].map((name) => ({ name, rtype: 'callback' }));
   const adMob = { name: 'AdMob', methods: [...promises, ...callbacks] };
-  // The age question is the game's own part of the iPhone app. The Android app has none.
+  // The age question is the game's own part of both apps.
   const ageCheck = { name: 'AgeCheck', methods: [{ name: 'ask', rtype: 'promise' }] };
-  window.Capacitor = { PluginHeaders: setup.platform === 'ios' ? [adMob, ageCheck] : [adMob] };
+  window.Capacitor = { PluginHeaders: [adMob, ageCheck] };
   const Real = window.AudioContext;
   const made: AudioContext[] = [];
   window.__AUDIO__ = made;

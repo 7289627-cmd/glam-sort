@@ -113,7 +113,10 @@ function phonePlugin(portal: Portal): Plugin {
     transformIndexHtml: (html) =>
       portal === 'mobile' ? html.replace(/<div class="bg-layer"[^]*?<\/div>\s*/, '') : html,
     generateBundle() {
-      if (portal === 'mobile') this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: licences() });
+      if (portal !== 'mobile') return;
+      this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: licences() });
+      // capacitor.config.json opens this one instead of the game on a phone with a browser part older than Chrome 108.
+      this.emitFile({ type: 'asset', fileName: 'old-phone.html', source: readFileSync('src/old-phone.html', 'utf8') });
     },
   };
 }

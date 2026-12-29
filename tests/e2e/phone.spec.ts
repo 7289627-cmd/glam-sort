@@ -65,11 +65,11 @@ test('Nothing is asked while the tiles still wait for their pictures', async ({ 
 
 test('Android skips the tracking question; a refusal means no ads and the game goes on', async ({ page }) => {
   await openPhone(page, { platform: 'android', consent: 'refused' });
-  await expect.poll(() => calls(page)).toEqual(['requestConsentInfo']);
+  await expect.poll(() => calls(page)).toEqual(['ask', 'requestConsentInfo']);
   await expect(page.locator('html')).toHaveAttribute('data-privacy', 'options');
   await fillTray(page);
   await expect(page.locator('[data-act="reviveFree"]')).toBeVisible();
-  expect(await calls(page)).toEqual(['requestConsentInfo']);
+  expect(await calls(page)).toEqual(['ask', 'requestConsentInfo']);
 });
 
 test('Without a network the game plays on, with free revives and no ads', async ({ page, context }) => {

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GLAM SORT!</title>
+    <!-- Shown when the phone's browser part is too old for the game, so this page uses nothing newer than 2017. -->
+    <style>
+      html {
+        background: #230c32;
+      }
+      body {
+        max-width: 420px;
+        margin: 0 auto;
+        padding: 96px 28px 48px;
+        color: #fff4f8;
+        font: 18px/1.5 sans-serif;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 20px;
+        font-size: 30px;
+        line-height: 1.2;
+      }
+      a {
+        display: block;
+        margin: 28px 0;
+        padding: 16px;
+        border-radius: 16px;
+        background: #ffd166;
+        color: #3d173d;
+        font-weight: bold;
+        text-decoration: none;
+      }
+      .iphone .android,
+      .iphone-only {
+        display: none;
+      }
+      .iphone .iphone-only {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>One update, then you can play</h1>
+    <div class="android">
+      <p>This phone's web viewer is too old for GLAM SORT!. The update is free.</p>
+      <a href="https://play.google.com/store/apps/details?id=com.google.android.webview">Update it in the Play Store</a>
+      <p>No Update button there? Update Google Chrome instead. Then close GLAM SORT! and open it again.</p>
+    </div>
+    <p class="iphone-only">GLAM SORT! could not open. Please close it and open it again.</p>
+    <script>
+      if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) document.body.className = 'iphone';
+    </script>
+  </body>
+</html>
