@@ -8,7 +8,7 @@ Written Dec 24, 2026 from the project's saved history. "Not recorded" means we c
 - **Playfair Display** (`@fontsource/playfair-display`, SIL Open Font License 1.1), served from the game itself.
 
 ## Art
-- **18 item pictures** (`public/items/`): AI-generated for this game on Dec 7, 2026, then cut out. The image model was not recorded.
+- **18 item pictures** (`public/items/`): AI-generated for this game on Dec 7, 2026, then cut out. The image model was not recorded. On Dec 28, 2026 we repainted two of them ourselves: the bag has the heart from our crown as its clasp, and the camera has a cream stripe.
 - **Backgrounds, flame, star, booster icons and lettering** (`public/ui/*.webp`, except the winter ones): AI-generated for this game, Dec 7 to 9, 2026. The image model was not recorded.
 - **Winter backgrounds** (`winter-wide.webp`, `winter-portrait.webp`): AI-generated on Dec 24, 2026 with OpenAI's gpt-image in ChatGPT. The original files in `art-src/winter/` carry that record inside them.
 - **Six winter item pictures** (bear, headphones, heel, latte, loupe, potion): painted for this game on Dec 24, 2026 by an AI image agent. The files carry no record of the image model.
