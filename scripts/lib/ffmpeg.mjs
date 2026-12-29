@@ -2,9 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const WINGET_FFMPEG_DIR =
-  'C:\\Users\\omar0\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.1-full_build\\bin';
-
 function findViaPath(name) {
   try {
     const cmd = process.platform === 'win32' ? 'where' : 'which';
@@ -34,8 +31,6 @@ function findBinary(name) {
   const exe = process.platform === 'win32' ? `${name}.exe` : name;
   const envVal = process.env[`${name.toUpperCase()}_PATH`];
   if (envVal && fs.existsSync(envVal)) return envVal;
-  const direct = path.join(WINGET_FFMPEG_DIR, exe);
-  if (fs.existsSync(direct)) return direct;
   const found = findViaPath(name) ?? findInWinget(exe);
   if (found) return found;
   throw new Error(`Could not locate ${exe}.`);

@@ -1,0 +1,711 @@
+.cg-boutique-view,
+.cg-map-view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.cg-room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.4vh 6vw;
+  background: linear-gradient(#ffe6bd, #fff4df);
+  color: #65203f;
+}
+.cg-room-title {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+}
+.cg-room-title h2,
+.cg-daily-banner h3 {
+  font: var(--display);
+}
+.cg-room-title p,
+.cg-room-prog,
+.cg-daily-banner p {
+  font-weight: 700;
+  font-size: clamp(11px, 1vw, 16px);
+}
+.cg-room-prog {
+  min-width: 15vw;
+  text-align: center;
+}
+.cg-prog-track {
+  margin-top: 4px;
+  height: 8px;
+  background: #782948;
+  border-radius: 14px;
+  box-shadow: inset 0 2px #45143066;
+}
+.cg-room-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  container-type: size;
+  background: url('/ui/salon.svg') center/100% 100%;
+}
+.salon-window {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 28%, #fff8cd44 36%, transparent 48%);
+  pointer-events: none;
+}
+.cg-room-canvas:has(.lv-3) .salon-window {
+  background: radial-gradient(ellipse at top, #fffebe99, transparent 65%);
+}
+.cg-station {
+  position: absolute;
+  width: 22%;
+  height: 43%;
+  border: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  color: #571733;
+  cursor: default;
+}
+[data-station='chandelier'] {
+  left: 39%;
+  top: 0;
+}
+[data-station='perfume'] {
+  left: 15%;
+  top: 8%;
+}
+[data-station='handbag'] {
+  right: 15%;
+  top: 8%;
+}
+[data-station='espresso'] {
+  left: 4%;
+  bottom: 2%;
+}
+[data-station='vanity'] {
+  right: 4%;
+  bottom: 2%;
+}
+[data-station='crown'] {
+  left: 39%;
+  bottom: 5%;
+}
+.st-pedestal {
+  height: 0;
+  flex: 1;
+  width: 96%;
+  display: flex;
+  justify-content: center;
+  transition: translate 0.2s;
+}
+.st-pedestal svg {
+  width: 100%;
+  height: 100%;
+  color: #ce3658;
+  filter: drop-shadow(0 6px 4px #51112d73);
+}
+.lv-0 .st-pedestal svg {
+  filter: drop-shadow(0 5px 3px #4d15306b) saturate(0.55);
+  color: #9f5860;
+}
+.cg-station:not(.lv-0) .st-pedestal {
+  background: radial-gradient(ellipse closest-side, #fff9ce, #ffe48977 65%, transparent);
+}
+.cg-station:not(.lv-0) .flame-light {
+  filter: drop-shadow(0 0 7px #fff165);
+  animation: burn 0.9s alternate infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.lv-2 .st-pedestal svg {
+  filter: drop-shadow(0 0 9px #fffab0);
+  color: #9048b1;
+}
+.lv-3 .st-pedestal svg {
+  filter: drop-shadow(0 0 12px #ffe15a);
+  color: #078680;
+}
+.st-info {
+  position: relative;
+  width: 90%;
+  max-width: 240px;
+  border: 2px solid #ffc86b;
+  border-radius: 18px;
+  background: linear-gradient(#fff9e6, #ffe0ca);
+  box-shadow:
+    0 3px #ac554b,
+    0 6px 11px #4d122864;
+  padding: 4px 4px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 7px;
+  flex-wrap: wrap;
+  line-height: 1.15;
+}
+.st-info b {
+  font-size: clamp(12px, 1.17vw, 19px);
+  width: 100%;
+  font-weight: 900;
+}
+.st-info i {
+  font-size: clamp(11px, 0.88vw, 14px);
+  font-weight: 700;
+  color: #864158;
+}
+.st-stars,
+.sc-stars,
+.cg-st {
+  display: inline-flex;
+  align-items: center;
+}
+.cg-st svg {
+  width: 14px;
+  height: 14px;
+}
+.cg-st:not(.lit) {
+  filter: grayscale(1) brightness(0.68);
+  opacity: 0.42;
+}
+.st-cost,
+.st-max {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 20px;
+  padding: 3px 10px;
+  background: #743352;
+  color: #ffe7cf;
+  font-size: clamp(11px, 0.88vw, 15px);
+  font-weight: 900;
+  margin: 0 8%;
+  white-space: nowrap;
+}
+.st-cost svg {
+  width: 15px;
+  height: 15px;
+}
+.st-cost.ready {
+  background: linear-gradient(#fa5481, #d71153);
+  box-shadow: 0 2px #951543;
+  color: white;
+}
+.cg-station.can-buy {
+  cursor: pointer;
+}
+.can-buy .st-info {
+  border-color: #fff8b4;
+  box-shadow:
+    0 3px #ba544a,
+    0 0 18px #fff7a5;
+}
+@media (hover: hover) {
+  .can-buy:hover .st-pedestal {
+    translate: 0 -2%;
+  }
+}
+.cg-map-view {
+  background:
+    linear-gradient(#58133866, #57193236),
+    url('/ui/saga-bg.webp') center/cover;
+  padding: 2vh 8vw 3vh;
+  gap: 1.8vh;
+  overflow-y: auto;
+}
+.cg-daily-banner,
+.cg-tour {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vw;
+  background: radial-gradient(ellipse at left, #943871, #411638);
+  border: 2px solid #ffcf80;
+  border-radius: 20px;
+  padding: 1.2vh 3vw;
+  box-shadow:
+    0 4px #581740,
+    0 7px 12px #48113655;
+}
+.cg-daily-banner img {
+  height: 12vh;
+  filter: drop-shadow(0 0 13px #ffb65b91);
+  rotate: -10deg;
+}
+.cg-tag-gold,
+.cg-tour {
+  font-size: clamp(11px, 1vw, 15px);
+  font-weight: 900;
+  color: #ffde88;
+  letter-spacing: 0.09em;
+}
+.cg-daily-banner h3 {
+  margin: 2px 0 4px;
+  font-size: clamp(22px, 2.5vw, 36px);
+}
+.cg-root .cg-daily-go {
+  width: auto;
+  min-height: clamp(38px, 7vh, 60px);
+  margin-left: auto;
+}
+.cg-stage-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(94px, 1fr));
+  gap: 1.7vh 1vw;
+}
+.cg-stage-card {
+  background: linear-gradient(#fffbf0, #ffdec8);
+  color: #652041;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3vh;
+  border: 2px solid #ffd193;
+  border-radius: 18px;
+  box-shadow:
+    0 4px #c17b6b,
+    0 7px 10px #330d374d;
+  position: relative;
+}
+.cg-stage-card img {
+  height: 0;
+  flex: 1;
+  max-height: 9vh;
+  max-width: 66%;
+  object-fit: contain;
+  order: 1;
+}
+.sc-num {
+  display: flex;
+  align-items: center;
+  font-weight: 900;
+  font-size: clamp(11px, 0.95vw, 16px);
+  gap: 3px;
+  letter-spacing: 0.08em;
+  padding-top: 4px;
+}
+.sc-num svg {
+  width: 13px;
+  height: 13px;
+  filter: brightness(0.55);
+}
+.sc-name {
+  font-size: clamp(11px, 1.04vw, 17px);
+  text-transform: capitalize;
+  order: 2;
+  font-weight: 900;
+}
+.sc-meta {
+  font-size: 11px;
+  order: 3;
+}
+.sc-stars {
+  order: 4;
+  padding-bottom: 4px;
+}
+.cg-stage-card.locked {
+  background: linear-gradient(#fff2f2, #e4bfd3);
+  border-color: #fff5df99;
+  cursor: default;
+  box-shadow: 0 3px #a16986;
+}
+.locked img {
+  filter: saturate(0.65);
+  opacity: 0.8;
+}
+.cg-stage-card.current,
+.cg-tour {
+  color: white;
+  background: linear-gradient(#fc5f95, #bf1255);
+  border-color: #fff48b;
+  box-shadow:
+    0 4px #98204e,
+    0 0 14px #ffec83;
+}
+@media (hover: hover) {
+  .cg-stage-card.open:hover,
+  .cg-tour:hover {
+    translate: 0 -2px;
+  }
+}
+.cg-root .modal-backdrop {
+  background: radial-gradient(ellipse, #8f2d5077, #310922d9);
+  backdrop-filter: blur(5px);
+}
+.cg-root .card {
+  background: linear-gradient(#ffe2ca, #fffaf1 40%, #ffebd9);
+  border: 3px solid #ffd277;
+  box-shadow:
+    inset 0 0 0 3px #fff8ea,
+    0 7px #b96358,
+    0 24px 55px #25041acc;
+  padding: 25px;
+  gap: 12px;
+}
+.cg-root .card h2 {
+  font:
+    800 26px/1.1 'Playfair Display',
+    Georgia,
+    serif;
+  color: #631834;
+  text-transform: capitalize;
+  text-wrap: balance;
+}
+.cg-root .pill-tag {
+  background: #741944;
+  color: #ffdf88;
+  letter-spacing: 0.12em;
+  padding: 6px 18px;
+  border: none;
+}
+.cg-root .win-score {
+  color: #e3195e;
+  text-shadow: 0 3px #ffcca9;
+}
+.cg-root .cta-btn.green {
+  background: linear-gradient(#ff6695, #e31859);
+  border: 2px solid #bd164f;
+  box-shadow:
+    inset 0 2px #ffffff77,
+    0 5px #971345,
+    0 8px 12px #76113744;
+}
+.cg-root .cta-btn.ghost {
+  color: #6d224a;
+  background: #fff6ea;
+  border-color: #dcac9f;
+  box-shadow: 0 4px #c28985;
+}
+.cg-gold-btn {
+  background: linear-gradient(#ffe283, #ffa92a);
+  border: 2px solid #dc8021;
+  color: #571a26;
+  box-shadow: 0 4px #b95e2c;
+}
+.cg-clear-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.cg-clear-stars .cg-st {
+  rotate: -12deg;
+  width: 62px;
+  height: 66px;
+  background: url('/ui/star.webp') center/contain no-repeat;
+}
+.cg-clear-stars .cg-st:nth-child(2) {
+  rotate: 0deg;
+  scale: 1.22;
+  translate: 0 -5px;
+}
+.cg-clear-stars .cg-st:last-child {
+  rotate: 12deg;
+}
+.cg-clear-stars svg {
+  display: none;
+}
+.cg-bonus-pill {
+  font-weight: 900;
+  font-size: 12px;
+  color: #9f1754;
+}
+@media (max-height: 580px) {
+  .cg-root .card {
+    padding: 14px;
+    gap: 7px;
+  }
+  .cg-root .cta-btn {
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .cg-root .card h2 {
+    font-size: 21px;
+  }
+  .cg-map-view {
+    padding-inline: 5vw;
+  }
+  .sc-meta {
+    display: none;
+  }
+  .st-info {
+    padding: 3px;
+    gap: 1px 5px;
+  }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 11/10) {
+  .cg-room-title p {
+    display: none;
+  }
+  .cg-room-canvas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    padding: 1vh 1vw 2vh;
+    gap: 1vh 0;
+    /* 2.14 is the shape of the painting. Only its middle window shows, not all of it squeezed thin. */
+    background-size: calc((100dvh - 170px) * 2.14) 100%;
+  }
+  .cg-station {
+    position: static;
+    width: 100%;
+    height: 100%;
+  }
+  .st-info {
+    width: 96%;
+    gap: 2px 4px;
+  }
+  .cg-stage-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: 126px;
+    gap: 12px 7px;
+  }
+  .cg-map-view {
+    padding: 12px 10px 24px;
+  }
+  .cg-daily-banner {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 4px 15px;
+  }
+  .cg-daily-banner img {
+    height: 68px;
+  }
+  .cg-root .cg-daily-go {
+    margin: 0;
+    width: 85%;
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
+/* A phone held sideways is so low that the cards covered the furniture they sell. */
+@media (max-height: 380px) and (min-aspect-ratio: 11/10) {
+  .cg-room-head {
+    padding-block: 4px;
+  }
+  .cg-room-title h2 {
+    white-space: nowrap;
+  }
+  .st-info {
+    width: 100%;
+    padding: 1px 2px 3px;
+    gap: 0 5px;
+  }
+  .st-info b {
+    font-size: clamp(11px, 1.75vw, 12px);
+    white-space: nowrap;
+  }
+  .st-info i {
+    display: none;
+  }
+  .st-info .cg-st svg {
+    width: 11px;
+    height: 11px;
+  }
+  .st-cost,
+  .st-max {
+    gap: 2px;
+    margin: 0;
+    padding: 1px 7px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .st-cost svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+@media (max-width: 620px) and (max-height: 380px) and (min-aspect-ratio: 11/10) {
+  .cg-room-title p {
+    display: none;
+  }
+  .st-info {
+    width: 107%;
+  }
+  .st-info b {
+    letter-spacing: -0.03em;
+  }
+}
+.cg-root .theme-tile.active {
+  background: #fff0e3;
+  border-color: #ea4880;
+  box-shadow: 0 3px #ac2551;
+}
+.cg-root .t-meta {
+  font-size: 11px;
+}
+.cg-root .theme-tile.active .t-meta {
+  color: #a01a50;
+}
+.cg-root .theme-tile:disabled {
+  opacity: 0.76;
+}
+.cg-root .btn-row .cta-btn {
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.cg-root .cg-gold-btn {
+  font-size: 14px;
+}
+.cg-root .card .lead {
+  color: #71374b;
+  text-wrap: balance;
+}
+@media (max-width: 400px) {
+  .cg-root .cg-gold-btn {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
+/* Three palettes side by side with their words, and the question on the losing card on one line. */
+@media (max-width: 400px) {
+  .cg-root .wide-card {
+    padding-inline: 18px;
+  }
+  .cg-root .theme-tile {
+    padding-inline: 2px;
+  }
+  .cg-root .see-tray h2 {
+    font-size: 21px;
+  }
+  .cg-root .t-meta {
+    gap: 1px;
+    letter-spacing: 0;
+  }
+}
+.cg-clear-card.card {
+  animation: none;
+}
+.cg-clear-stars .cg-st {
+  position: relative;
+  rotate: none;
+  scale: 1;
+  translate: none;
+}
+.cg-clear-stars .cg-st:nth-child(2) {
+  scale: 1;
+  translate: none;
+  width: 76px;
+  height: 78px;
+}
+.cg-clear-stars .cg-st:last-child {
+  rotate: none;
+}
+.flying-star {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: inherit;
+  opacity: 0;
+}
+.cg-root .mix .cta-btn[aria-pressed='true'] {
+  color: #8b1d49;
+  background: #ffe2a0;
+  border-color: #f0b951;
+}
+@media (max-height: 580px) {
+  .cg-root .wide-card {
+    gap: 5px;
+    padding: 10px;
+  }
+  .cg-root .wide-card .btn-stack {
+    gap: 8px;
+  }
+  .cg-root .wide-card .cta-btn {
+    min-height: 44px;
+    padding: 5px;
+  }
+  .cg-root .wide-card .theme-tile {
+    padding: 4px;
+  }
+}
+/* On a phone held sideways the colours and the buttons of the settings card stand side by side, so a finger can hit them. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cg-root .wide-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    justify-items: center;
+    width: min(740px, 100%);
+  }
+  .cg-root .wide-card > :is(h2, .lead) {
+    grid-column: 1 / -1;
+  }
+  .cg-root .wide-card .btn-stack {
+    grid-area: 3 / 2 / 5 / 3;
+  }
+  .cg-root .wide-card .cta-btn {
+    min-height: 62px;
+    font-size: 16px;
+  }
+}
+.cg-star-rule {
+  margin: 0;
+  color: #71374b;
+  font-weight: 800;
+  font-size: 15px;
+}
+.cg-room-head {
+  gap: 16px;
+}
+.cg-root .cg-room-play {
+  flex-shrink: 0;
+  width: auto;
+  min-height: 40px;
+  padding: 6px 18px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+@media (max-height: 580px) {
+  .cg-room-title p {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 11/10) {
+  .cg-room-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 12px;
+    padding-block: 7px 9px;
+  }
+  .cg-room-title h2 {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  .cg-room-prog {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .cg-room-prog .cg-prog-track {
+    flex: 1;
+    margin-top: 0;
+  }
+  .cg-root .cg-room-play {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .cg-room-title h2 {
+    font-size: 15px;
+  }
+  .cg-root .cg-room-play {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .cg-root .cg-room-play svg {
+    display: none;
+  }
+}

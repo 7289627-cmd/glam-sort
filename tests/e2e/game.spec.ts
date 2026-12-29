@@ -4,13 +4,15 @@ import type { Page } from '@playwright/test';
 
 fs.mkdirSync('qa-artifacts', { recursive: true });
 
+// Waits for the pictures instead of trusting a fixed pause: a missing one still fails, a busy PC doesn't.
 async function assertAllImagesLoaded(page: Page): Promise<void> {
-  const broken = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('img'))
-      .filter((im) => !im.hidden && (!im.complete || im.naturalWidth === 0))
-      .map((im) => im.src),
-  );
-  expect(broken, 'zero broken images').toEqual([]);
+  const broken = (): Promise<readonly string[]> =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('img'))
+        .filter((im) => !im.hidden && (!im.complete || im.naturalWidth === 0))
+        .map((im) => im.src),
+    );
+  await expect.poll(broken, { message: 'zero broken images', timeout: 8000 }).toEqual([]);
 }
 
 async function triggerPinchRevive(page: Page): Promise<void> {

@@ -45,6 +45,7 @@ export type WaveSpec = {
   readonly wave: number;
   readonly layoutId: string;
   readonly layoutName: string;
+  readonly upright?: boolean;
   readonly cols: number;
   readonly rows: number;
   readonly kinds: number;
@@ -90,6 +91,7 @@ export type FxEvent =
   | { readonly kind: 'waveClear'; readonly wave: number; readonly pts: number; readonly stars: number }
   | { readonly kind: 'milestone'; readonly tier: string; readonly booster: BoosterId }
   | { readonly kind: 'newBest' }
+  | { readonly kind: 'magnet' }
   | { readonly kind: 'shuffle' }
   | { readonly kind: 'undo' }
   | { readonly kind: 'warn' }

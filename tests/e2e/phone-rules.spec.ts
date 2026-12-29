@@ -1,0 +1,53 @@
+/* What the App Store, Google and the law ask of the apps. */
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { calls, count, openPhone } from './phone-bridge';
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+const adsReady = (page: Page): Promise<void> => expect.poll(() => count(page, 'initialize')).toBe(1);
+const adRules = (page: Page): Promise<unknown> =>
+  page.evaluate(() => window.__BRIDGE__?.calls.find((c) => c.method === 'initialize')?.options);
+
+for (const [age, mark] of [
+  ['child', { tagForChildDirectedTreatment: true }],
+  ['teen', { tagForUnderAgeOfConsent: true }],
+] as const) {
+  test(`A ${age}: no tracking question, and ads only with the rules for that age`, async ({ page }) => {
+    await openPhone(page, { age, consent: 'fine' });
+    await adsReady(page);
+    expect(await calls(page)).toEqual(['ask', 'requestConsentInfo', 'initialize']);
+    expect(await adRules(page)).toEqual({ initializeForTesting: true, maxAdContentRating: 'General', ...mark });
+    const kept = await page.evaluate(() => JSON.stringify(window.localStorage));
+    expect(kept, 'the answer is not saved').not.toMatch(/child|teen|"age/i);
+  });
+}
+
+for (const age of ['adult', 'unknown', 'broken'] as const) {
+  test(`Age ${age}: the same questions as before, and only ads made for everyone`, async ({ page }) => {
+    await openPhone(page, { age, consent: 'fine' });
+    await adsReady(page);
+    expect(await calls(page)).toEqual([
+      'ask',
+      'trackingAuthorizationStatus',
+      'requestTrackingAuthorization',
+      'requestConsentInfo',
+      'initialize',
+    ]);
+    expect(await adRules(page)).toEqual({ initializeForTesting: true, maxAdContentRating: 'General' });
+  });
+}
+
+test('Settings has a way to report a bad ad, as Apple asks of every app with ads', async ({ page }) => {
+  await openPhone(page);
+  await page.locator('[data-act="pause"]').click();
+  const report = page.getByRole('link', { name: 'Report an Ad' });
+  await expect(report).toBeVisible();
+  await expect(report).toHaveAttribute('href', /^https:.*\/support\.html$/);
+});
+
+test('The licences of the parts made by others travel with the app', async ({ page }) => {
+  const text = await (await page.request.get('/phone/licenses.txt')).text();
+  for (const words of ['@capacitor/ios', '@webview-native-ui/engine', 'MIT License', 'SIL OPEN FONT LICENSE'])
+    expect(text).toContain(words);
+});

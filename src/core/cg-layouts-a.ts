@@ -1,10 +1,5 @@
-import type { LayoutDef, SlotPos } from './layouts';
-
-export const cgGrid = (xs: readonly number[], ys: readonly number[], z: number): readonly SlotPos[] =>
-  ys.flatMap((y) => xs.map((x) => ({ x, y, z })));
-
-export const cgPts = (coords: readonly (readonly [number, number])[], z: number): readonly SlotPos[] =>
-  coords.map(([x, y]) => ({ x, y, z }));
+import { cgGrid, cgPts, picture } from './cg-picture';
+import type { LayoutDef } from './layouts';
 
 // Stages 1–9: handcrafted widescreen 16:9 3D architectural Mahjong formations (every count divisible by 3)
 export const CG_LAYOUTS_PART_A: readonly LayoutDef[] = [
@@ -43,35 +38,18 @@ export const CG_LAYOUTS_PART_A: readonly LayoutDef[] = [
       ),
     ],
   },
+  // 30 + 10 + 2 = 42 tiles (14 triples)
   {
-    id: 'arch',
-    name: 'CHAMPS-ÉLYSÉES ARCH',
-    cols: 8,
-    rows: 4,
-    // 24 + 14 + 4 = 42 tiles (14 triples)
-    slots: [
-      ...cgGrid([0, 2, 4, 6, 8, 10, 12, 14], [0, 2], 0),
-      ...cgGrid([0, 2, 12, 14], [4, 6], 0),
-      ...cgGrid([1, 3, 5, 7, 9, 11, 13], [1], 1),
-      ...cgGrid([1, 13], [3, 5], 1),
-      ...cgPts(
-        [
-          [3, 3],
-          [7, 3],
-          [11, 3],
-        ],
-        1,
-      ),
-      ...cgPts(
-        [
-          [2, 1],
-          [6, 1],
-          [8, 1],
-          [12, 1],
-        ],
-        2,
-      ),
-    ],
+    ...picture(
+      'arch',
+      'CHAMPS-ÉLYSÉES ARCH',
+      [9, 6, 4],
+      '0:0-12 2:0-12 4:0-2,10-12 6:0-2,10-12 8:0-2,10-12 10:0-2,10-12',
+      '1:1-11 3:3,9 7:1,11',
+      '1:5-7',
+    ),
+    cols: 7,
+    rows: 6,
   },
   {
     id: 'runways',
@@ -88,23 +66,19 @@ export const CG_LAYOUTS_PART_A: readonly LayoutDef[] = [
       ...cgGrid([3, 7, 11], [1, 5], 2),
     ],
   },
+  // 24 + 16 + 5 + 3 = 48 tiles (16 triples)
   {
-    id: 'tiara',
-    name: 'ROYAL TIARA',
-    cols: 8,
-    rows: 4,
-    // 26 + 14 + 6 + 2 = 48 tiles (16 triples)
-    slots: [
-      ...cgGrid([0, 2, 4, 6, 8, 10, 12, 14], [4, 6], 0),
-      ...cgGrid([2, 4, 6, 8, 10, 12], [2], 0),
-      ...cgGrid([0, 6, 8, 14], [0], 0),
-      ...cgGrid([1, 3, 5, 7, 9, 11, 13], [5], 1),
-      ...cgGrid([3, 5, 7, 9, 11], [3], 1),
-      ...cgGrid([6, 8], [1], 1),
-      ...cgGrid([3, 7, 11], [4], 2),
-      ...cgGrid([5, 7, 9], [2], 2),
-      ...cgGrid([6, 8], [3], 3),
-    ],
+    ...picture(
+      'tiara',
+      'ROYAL TIARA',
+      [11, 8, 6],
+      '0:6 2:0,5-7,12 4:0-12 6:1-11 8:1-11',
+      '1:0,6,12 3:0,5-7,12 5:1-11 7:4-8',
+      '3:0,12 6:4-8',
+      '6:4-8',
+    ),
+    cols: 7,
+    rows: 5,
   },
   {
     id: 'bow',

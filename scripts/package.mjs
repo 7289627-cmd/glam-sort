@@ -9,7 +9,7 @@ const BUNDLES = [
   ['dist-crazygames-basic', 'glam-sort-crazygames-basic.zip'],
   ['dist-crazygames', 'glam-sort-crazygames-full.zip'],
   ['dist-itch', 'glam-sort-itch.zip'],
-];
+].filter(([dir]) => process.argv[2] === undefined || dir === process.argv[2]);
 
 function collectZipMap(dir, base, acc) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -1,65 +1,46 @@
+import type { CgSave } from '../core/cg-types';
 import type { FxEvent } from '../core/types';
+import { wakeEngine, wakeOnLift, watchEngine, whenAwake } from './awake';
+import { CLIPS, loadRaw, preloadAudio } from './clips';
+import type { ClipId } from './clips';
 
-const CLIPS = [
-  'tap',
-  'pop',
-  'sparkle',
-  'shuffle',
-  'undo',
-  'click',
-  'warn',
-  'win',
-  'fail',
-  'marimba-c5',
-  'bgm',
-  'vo-great',
-  'vo-super',
-  'vo-awesome',
-  'vo-amazing',
-] as const;
-
-type ClipId = (typeof CLIPS)[number];
+export { preloadAudio };
 type PlayOpts = Readonly<{ clip: ClipId; semi?: number; gain?: number; delay?: number }>;
-
 const SEMI = (n: number): number => Math.pow(2, n / 12);
-const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16] as const;
-const PREPPY_VOS: readonly ClipId[] = ['vo-great', 'vo-super', 'vo-awesome', 'vo-amazing'];
-const VO_COOLDOWN = 8.0;
-
+const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21] as const;
+/** The voice only says a word that is on the screen: SUPER! at 3 matches in a row, AMAZING! at 5. */
+const VOICE: Readonly<Partial<Record<number, ClipId>>> = { 3: 'vo-super', 5: 'vo-amazing' };
+const VO_COOLDOWN = 4;
+/** Soft between stages, in the shop, on the map and behind cards. */
+export type Music = 'off' | 'soft' | 'full';
+const MUSIC_GAIN: Readonly<Record<Music, number>> = { off: 0, soft: 0.17, full: 0.24 };
 let ctx: AudioContext | null = null;
 let busIn: DynamicsCompressorNode | null = null;
 let master: GainNode | null = null;
 let bgmGain: GainNode | null = null;
 let bgmNode: AudioBufferSourceNode | null = null;
+let music: Music = 'off';
 let activeVo: AudioBufferSourceNode | null = null;
-let muted = false;
-let portalMuted = false;
-let adMuted = false;
-let bgmWanted = false;
-let loadingStarted = false;
-let lastVoTime = -99;
-let voCursor = 0;
-
-const rawCache = new Map<ClipId, Promise<ArrayBuffer | null>>();
+let [muted, portalMuted, adMuted] = [false, false, false];
+let [musicOff, effectsOff, unlocked] = [false, false, false];
+let [musicAt, lastVoTime, iceTurn] = [0, -99, 1];
+const asked = new Set<ClipId>();
 const buffers = new Map<ClipId, AudioBuffer>();
-
 export const isAudioMuted = (): boolean => muted || portalMuted || adMuted;
-
 function syncMaster(): void {
   if (!master || !ctx) return;
   master.gain.setTargetAtTime(isAudioMuted() ? 0 : 0.92, ctx.currentTime, 0.025);
 }
-
-function duckBgm(sec: number): void {
-  if (!bgmGain || !ctx || !bgmWanted) return;
+const musicGain = (): number => (musicOff ? 0 : MUSIC_GAIN[music]);
+function duckBgm(sec: number, to = 0.03): void {
+  if (!bgmGain || !ctx || musicGain() === 0) return;
   const now = ctx.currentTime;
   bgmGain.gain.cancelScheduledValues(now);
-  bgmGain.gain.setTargetAtTime(0.09, now, 0.04);
-  bgmGain.gain.setTargetAtTime(0.24, now + sec, 0.35);
+  bgmGain.gain.setTargetAtTime(to, now, 0.04);
+  bgmGain.gain.setTargetAtTime(musicGain(), now + sec, 0.35);
 }
-
 function startBgmIfReady(): void {
-  if (!bgmWanted || bgmNode || !ctx || !bgmGain || !busIn) return;
+  if (!unlocked || musicGain() === 0 || bgmNode || !ctx || !bgmGain || !busIn) return;
   const buf = buffers.get('bgm');
   if (!buf) return;
   const src = ctx.createBufferSource();
@@ -68,47 +49,32 @@ function startBgmIfReady(): void {
   src.connect(bgmGain);
   src.start();
   bgmNode = src;
-  bgmGain.gain.setTargetAtTime(0.24, ctx.currentTime, 0.4);
+  bgmGain.gain.setTargetAtTime(musicGain(), ctx.currentTime, 0.4);
 }
-
-function stopBgm(): void {
-  if (!bgmNode) return;
-  try {
-    bgmNode.stop();
-  } catch {
-    // Already stopped
-  }
-  bgmNode.disconnect();
-  bgmNode = null;
+export function setMix(save: CgSave): void {
+  musicOff = save.musicOff;
+  effectsOff = save.effectsOff;
+  if (effectsOff) stopActiveVo();
+  setUserMuted(save.muted);
+  setMusic(music);
 }
-
-function loadRaw(id: ClipId): Promise<ArrayBuffer | null> {
-  const hit = rawCache.get(id);
-  if (hit) return hit;
-  const p = fetch(`./audio/${id}.mp3`)
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .catch(() => null);
-  rawCache.set(id, p);
-  return p;
-}
-
-export function preloadAudio(): void {
-  for (const id of CLIPS) void loadRaw(id);
-}
-
 async function decodeClip(c: AudioContext, id: ClipId): Promise<void> {
+  if (asked.has(id)) return;
+  asked.add(id);
   try {
     const ab = await loadRaw(id);
-    if (!ab) return;
-    buffers.set(id, await c.decodeAudioData(ab.slice(0)));
+    if (ab) buffers.set(id, await c.decodeAudioData(ab.slice(0)));
     if (id === 'bgm') startBgmIfReady();
   } catch {
     // Ignore decode failures in headless/offline contexts
   }
+  // A download that was cut off is tried again with a later tap.
+  if (!buffers.has(id)) setTimeout(() => asked.delete(id), 4000);
 }
-
-export function unlockAudio(): void {
-  if (!ctx && typeof AudioContext !== 'undefined') {
+// Making the player is slow. Called early, the first tap is answered sooner. Nothing is heard before unlockAudio.
+export function prepareAudio(clips: readonly ClipId[] = CLIPS): Promise<unknown> {
+  if (!ctx) {
+    if (typeof AudioContext === 'undefined') return Promise.resolve();
     ctx = new AudioContext();
     busIn = ctx.createDynamicsCompressor();
     busIn.threshold.value = -12;
@@ -120,39 +86,44 @@ export function unlockAudio(): void {
     bgmGain.connect(busIn);
     busIn.connect(master);
     master.connect(ctx.destination);
-    if (!loadingStarted) {
-      loadingStarted = true;
-      for (const id of CLIPS) void decodeClip(ctx, id);
-    }
+    watchEngine(ctx);
   }
-  if (ctx?.state === 'suspended') void ctx.resume();
+  const c = ctx;
+  return Promise.all(clips.map((id) => decodeClip(c, id)));
+}
+export function unlockAudio(): void {
+  unlocked = true;
+  void prepareAudio();
+  wakeEngine();
   syncMaster();
   startBgmIfReady();
 }
-
-export function setBgmActive(on: boolean): void {
-  bgmWanted = on;
-  if (on) startBgmIfReady();
-  else stopBgm();
+export const keepAudioAwake = (): void => wakeOnLift(unlockAudio, () => unlocked);
+export function setMusic(level: Music): void {
+  music = level;
+  const gain = musicGain();
+  if (gain === musicAt) return;
+  musicAt = gain;
+  startBgmIfReady();
+  if (!bgmGain || !ctx) return;
+  bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+  bgmGain.gain.setTargetAtTime(gain, ctx.currentTime, gain === 0 ? 0.12 : 0.3);
 }
-
 export const setUserMuted = (m: boolean): void => {
   muted = m;
   syncMaster();
 };
-
 export const setPortalMuted = (m: boolean): void => {
   portalMuted = m;
   syncMaster();
 };
-
 export const setAdMuted = (m: boolean): void => {
   adMuted = m;
   syncMaster();
 };
-
+const effectsMuted = (): boolean => !unlocked || effectsOff || isAudioMuted();
 function play(o: PlayOpts): void {
-  if (isAudioMuted() || !ctx || !busIn) return;
+  if (effectsMuted() || !ctx || !busIn) return;
   const buf = buffers.get(o.clip);
   if (!buf) return;
   const src = ctx.createBufferSource();
@@ -164,7 +135,6 @@ function play(o: PlayOpts): void {
   amp.connect(busIn);
   src.start(ctx.currentTime + (o.delay ?? 0));
 }
-
 function stopActiveVo(): void {
   if (!activeVo) return;
   try {
@@ -174,19 +144,12 @@ function stopActiveVo(): void {
   }
   activeVo = null;
 }
-
-function nextVoBuffer(): AudioBuffer | undefined {
-  const clip = PREPPY_VOS[voCursor % PREPPY_VOS.length] ?? 'vo-awesome';
-  voCursor += 1;
-  return buffers.get(clip);
-}
-
-function playPreppyVoice(force: boolean, delay = 0.1): void {
-  if (isAudioMuted() || !ctx || !busIn) return;
+function sayCombo(combo: number): void {
+  const clip = VOICE[combo];
+  if (clip === undefined || effectsMuted() || !ctx || !busIn) return;
   const now = ctx.currentTime;
-  if (!force && now - lastVoTime < VO_COOLDOWN) return;
-  const buf = nextVoBuffer();
-  if (!buf) return;
+  const buf = buffers.get(clip);
+  if (!buf || now - lastVoTime < VO_COOLDOWN) return;
   stopActiveVo();
   const src = ctx.createBufferSource();
   const amp = ctx.createGain();
@@ -194,51 +157,66 @@ function playPreppyVoice(force: boolean, delay = 0.1): void {
   amp.gain.value = 0.88;
   src.connect(amp);
   amp.connect(busIn);
-  src.start(now + delay);
+  src.start(now + 0.12);
   activeVo = src;
   lastVoTime = now;
-  duckBgm(1.0);
+  duckBgm(1.0, 0.09);
 }
-
+/** The stars of the win card, one after another: three rising notes that fit the win tune. */
+export function playStar(index: number, delay: number): void {
+  whenAwake(() => {
+    play({ clip: 'marimba-c5', semi: [1, 5, 8][index] ?? 8, gain: 0.95, delay });
+    if (index === 2) play({ clip: 'sparkle', semi: 1, gain: 0.45, delay });
+  });
+}
 export function playUiClick(): void {
-  play({ clip: 'click', gain: 0.65 });
+  whenAwake(() => play({ clip: 'click', gain: 0.65 }));
 }
-
+/** A tile that cannot be taken yet. Softer and lower than the warning for a full tray. */
+export const playNo = (): void => whenAwake(() => play({ clip: 'warn', semi: -4, gain: 0.3 }));
+function coldTap(): void {
+  if (!ctx || !busIn || effectsMuted() || buffers.has('tap')) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const now = ctx.currentTime;
+  osc.frequency.setValueAtTime(960, now);
+  osc.frequency.exponentialRampToValueAtTime(340, now + 0.03);
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+  osc.connect(gain).connect(busIn);
+  osc.start(now);
+  osc.stop(now + 0.04);
+}
 function sfxTap(pair: boolean): void {
+  coldTap();
   const jitter = (Math.random() - 0.5) * 0.7;
-  play({ clip: 'tap', semi: (pair ? 3.5 : 0) + jitter, gain: 0.8 });
-  if (pair) play({ clip: 'sparkle', semi: 3, gain: 0.34, delay: 0.02 });
+  play({ clip: 'tap', semi: (pair ? 3.5 : 0) + jitter, gain: 0.6 });
 }
-
 function sfxPop(combo: number): void {
-  const step = PENTATONIC[Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1))] ?? 0;
-  play({ clip: 'pop', semi: Math.min(10, step * 0.5), gain: 0.84 });
+  const step = PENTATONIC[Math.min(PENTATONIC.length - 3, Math.max(0, combo - 1))] ?? 0;
+  play({ clip: 'pop', semi: Math.min(10, step * 0.5), gain: 0.68 });
   play({ clip: 'marimba-c5', semi: step, gain: 0.4 });
-  play({ clip: 'marimba-c5', semi: step + 4, gain: 0.32, delay: 0.045 });
-  if (combo >= 2) play({ clip: 'sparkle', semi: Math.min(12, step), gain: 0.38, delay: 0.05 });
-  if (combo === 3 || combo === 5 || combo === 8) playPreppyVoice(false, 0.12);
+  play({ clip: 'marimba-c5', semi: PENTATONIC[Math.min(9, combo + 1)] ?? 12, gain: 0.32, delay: 0.045 });
+  if (combo >= 3) play({ clip: 'sparkle', semi: Math.min(12, step), gain: 0.38, delay: 0.05 });
+  sayCombo(combo);
 }
-
 const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
   fly: (ev) => sfxTap(ev.kind === 'fly' && ev.pair),
   pop: (ev) => sfxPop(ev.kind === 'pop' ? ev.combo : 1),
   iceShatter: () => {
-    play({ clip: 'sparkle', semi: 10, gain: 0.56 });
-    play({ clip: 'marimba-c5', semi: 14, gain: 0.4, delay: 0.03 });
+    iceTurn = 1 - iceTurn;
+    play({ clip: iceTurn === 0 ? 'ice-1' : 'ice-2', gain: 0.85, delay: 0.08 });
   },
+  magnet: () => play({ clip: 'magnet', gain: 0.6 }),
   mysteryReveal: () => play({ clip: 'sparkle', semi: 4, gain: 0.36 }),
   milestone: () => {
     play({ clip: 'sparkle', semi: 9, gain: 0.56 });
     play({ clip: 'marimba-c5', semi: 12, gain: 0.48, delay: 0.05 });
-    playPreppyVoice(false, 0.14);
   },
-  newBest: () => {
-    play({ clip: 'win', semi: 3, gain: 0.85 });
-    playPreppyVoice(true, 0.18);
-  },
+  newBest: () => play({ clip: 'win', semi: 3, gain: 0.85 }),
   waveClear: () => {
-    play({ clip: 'win', semi: 1, gain: 0.78 });
-    playPreppyVoice(true, 0.16);
+    duckBgm(1.5);
+    play({ clip: 'win', semi: 1, gain: 0.55 });
   },
   shuffle: () => play({ clip: 'shuffle', gain: 0.78 }),
   undo: () => play({ clip: 'undo', gain: 0.72 }),
@@ -246,5 +224,5 @@ const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
   fail: () => play({ clip: 'fail', gain: 0.8 }),
 };
 export const playFxSound = (ev: FxEvent): void => {
-  if (!isAudioMuted()) FX_PLAY[ev.kind](ev);
+  if (!isAudioMuted()) whenAwake(() => FX_PLAY[ev.kind](ev));
 };

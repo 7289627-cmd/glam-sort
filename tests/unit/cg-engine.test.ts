@@ -31,14 +31,15 @@ function assertLayoutValid(lay: LayoutDef): void {
 }
 
 describe('CrazyGames 16:9 Panoramic Layouts & Solvability', () => {
-  it('validates all 18 panoramic 16:9 formations + Daily Royal Prism', () => {
-    expect(CG_LAYOUTS.length).toBe(18);
+  it('validates all 36 formations + Daily Royal Prism, no two alike', () => {
+    expect(CG_LAYOUTS.length).toBe(36);
+    for (const part of ['id', 'name'] as const) expect(new Set(CG_LAYOUTS.map((l) => l[part])).size).toBe(36);
     for (const lay of CG_LAYOUTS) assertLayoutValid(lay);
     assertLayoutValid(DAILY_LAYOUT);
   });
 
-  it('generates 100%-solvable boards across all 18 stages and Daily Challenge', () => {
-    for (let st = 1; st <= 18; st += 1) {
+  it('generates 100%-solvable boards across all 36 stages and Daily Challenge', () => {
+    for (let st = 1; st <= 36; st += 1) {
       const spec = cgWaveSpec(st, 'journey');
       const lay = CG_LAYOUTS[st - 1];
       if (!lay) continue;
@@ -106,7 +107,7 @@ function solve(initial: ReturnType<typeof initCgGame>) {
 it('clears two full tours by ordinary picks, including stages 13 and 22', () => {
   for (const seed of [104729, 9973, 42]) {
     let state = initCgGame(defaultCgSave(), '2027-06-11', seed);
-    for (let stage = 1; stage <= 36; stage++) {
+    for (let stage = 1; stage <= 72; stage++) {
       expect(state.spec.wave).toBe(stage);
       state = stepCg(solve(state), { type: 'nextStage' }).state;
     }

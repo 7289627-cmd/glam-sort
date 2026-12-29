@@ -9,7 +9,7 @@ function renderRevive(s: GameState, m: Extract<Modal, { kind: 'revive' }>, canAd
   else if (m.toBest > 0 && m.toBest <= 1200) headline = `ONLY ${m.toBest.toLocaleString()} PTS TO BEST!`;
   const cta = canAd
     ? `<button type="button" class="cta-btn green pulse-cta" data-act="reviveAd">${ICON.adPlay} WATCH AD · CLEAR 3 SLOTS</button>`
-    : `<button type="button" class="cta-btn green pulse-cta" data-act="reviveFree">${ICON.play} CONTINUE · CLEAR 3 SLOTS</button>`;
+    : `<button type="button" class="cta-btn green pulse-cta" data-act="reviveFree">CONTINUE · CLEAR 3 SLOTS</button>`;
   return `<div class="modal-backdrop"><div class="card">
     <div class="pill-tag warn">TRAY FULL</div>
     <h2>${headline}</h2>

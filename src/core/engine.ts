@@ -187,7 +187,9 @@ function handleRestart(s: GameState): StepResult {
   const wantAd = s.spec.wave >= 2 && s.adCooldown <= 0;
   const save: SaveState = { ...s.save, runs: s.save.runs + 1 };
   const fresh = loadWave(save, 1, (s.seed + 7919) >>> 0);
-  return wantAd ? { state: { ...fresh, adCooldown: AD_COOLDOWN }, fx: [], ad: 'midgame' } : stay(fresh);
+  return wantAd
+    ? { state: { ...fresh, adCooldown: AD_COOLDOWN }, fx: [], ad: 'midgame' }
+    : stay({ ...fresh, adCooldown: s.adCooldown });
 }
 
 function handleTick(s: GameState, dt: number): StepResult {
@@ -221,7 +223,8 @@ const HANDLERS: Readonly<Record<Action['type'], (s: GameState, a: Action) => Ste
     return stay({ ...s, save: { ...s.save, theme: a.id } });
   },
   mute: (s) => stay({ ...s, save: { ...s.save, muted: !s.save.muted } }),
-  ad: (s, a) => (a.type === 'ad' ? stay({ ...s, adPlaying: a.playing }) : stay(s)),
+  // Counted again from the start and the end of every ad, so the next full-screen ad is a full wait after the last one.
+  ad: (s, a) => (a.type === 'ad' ? stay({ ...s, adPlaying: a.playing, adCooldown: AD_COOLDOWN }) : stay(s)),
 };
 
 export const step = (s: GameState, a: Action): StepResult => HANDLERS[a.type](s, a);

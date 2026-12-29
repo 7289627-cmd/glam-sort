@@ -1,66 +1,49 @@
+import { askReward } from './ad-reward';
+import { asBooster, asTab, asTheme } from './cg-args';
+import { bindCgInput } from './cg-input';
+import { boardGone, boardSig, joinStores, lookForNewer, openGame, playOn, utcDayKey } from './cg-stores';
 import { isStationId } from './core/cg-boutique';
-import { initCgGame, isCgActivePlay, stepCg } from './core/cg-engine';
-import type { CgAction, CgFxEvent, CgState, CgTab } from './core/cg-types';
+import { isCgActivePlay, stepCg } from './core/cg-engine';
+import type { CgAction, CgFxEvent, CgState, CgStepResult } from './core/cg-types';
 import { isTilePlayable } from './core/layouts';
-import type { BoosterId, ThemeId } from './core/types';
-import { loadCgSave, storeCgSave } from './platform/cg-save';
+import { pressedTwice } from './double-tap';
+import { isFreshBoard, openPhone, startPhone } from './phone';
+import { keepCgBoards, keepCgSave } from './platform/cg-sync';
 import * as sdk from './platform/sdk';
+import { pressBooster } from './press-booster';
+import { wakeEngine } from './view/awake';
 import { patchCgHudLive, syncCgApp } from './view/cg-ui';
-import { emitFx, emitTileSparkle, emitUpgradeFx, mountFxCanvas, preloadItems, tickFx } from './view/fx';
+import { emitFx, emitTileSparkle, emitUpgradeFx, mountFxCanvas, resetFx, tickFx } from './view/fx';
+import { advanceCollector, pulseEl, displayedState, prepareCollector, resetCollector } from './view/collector';
+import { loadBoard, loadRest } from './view/opening';
 import * as sfx from './view/sound';
 
-const KEY_BOOSTER: Readonly<Record<string, BoosterId>> = { z: 'undo', m: 'magnet', s: 'shuffle' };
-const utcDayKey = (): string => new Date().toISOString().slice(0, 10);
-const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
-const asTab = (v: string): CgTab | null => (v === 'play' || v === 'map' || v === 'boutique' ? v : null);
-const themes: readonly ThemeId[] = ['velvet', 'rose', 'sapphire', 'emerald', 'champagne', 'berry'];
+const PHONE = import.meta.env.VITE_PORTAL === 'mobile';
 
 type CgRt = {
   state: CgState;
   uiRoot: HTMLDivElement;
-  lastRender: string;
+  dirty: boolean;
   lastBoardSig: string;
   shownScore: number;
   glintTimer: number;
   glintCursor: number;
 };
-function pulseEl(root: HTMLElement, sel: string, cls: string, ms: number): void {
-  const el = root.querySelector(sel);
-  if (!(el instanceof HTMLElement)) return;
-  el.classList.remove(cls);
-  el.getBoundingClientRect();
-  el.classList.add(cls);
-  window.setTimeout(() => el.classList.remove(cls), ms);
-}
-const renderKey = (s: CgState): string =>
-  JSON.stringify([
-    s.today,
-    s.mode,
-    s.tab,
-    s.spec.wave,
-    s.tiles,
-    s.tray,
-    s.charges,
-    s.combo,
-    s.tierIndex,
-    s.idleSec >= 4,
-    s.cleared,
-    s.modal,
-    s.save,
-    sdk.canRewarded(),
-  ]);
 function paintCg(rt: CgRt): void {
-  const k = renderKey(rt.state);
-  if (k === rt.lastRender) {
-    patchCgHudLive(rt.uiRoot, rt.state, rt.shownScore);
+  const view = displayedState(rt.state);
+  if (!rt.dirty) {
+    patchCgHudLive(rt.uiRoot, view, rt.shownScore);
     return;
   }
-  rt.lastRender = k;
-  const bSig = `${rt.state.mode}:${rt.state.spec.wave}:${rt.state.save.runs}`;
+  rt.dirty = false;
+  const bSig = boardSig(rt.state);
   const deal = rt.state.tab === 'play' && rt.state.modal.kind === 'none' && bSig !== rt.lastBoardSig;
   if (rt.state.tab === 'play') rt.lastBoardSig = bSig;
-  syncCgApp(rt.uiRoot, rt.state, { canAd: sdk.canRewarded(), shownScore: rt.shownScore, deal });
+  syncCgApp(rt.uiRoot, view, { canAd: sdk.canRewarded(), shownScore: rt.shownScore, deal });
 }
+// Some things are heard inside another sound: a new best inside a clear, and tiles inside the pull of the Magnet.
+const HEARD_IN: Readonly<Partial<Record<string, string>>> = { newBest: 'waveClear', fly: 'magnet' };
+const shouldPlay = (ev: CgFxEvent, fx: readonly CgFxEvent[]): boolean => !fx.some((e) => e.kind === HEARD_IN[ev.kind]);
 function handleCgFx(rt: CgRt, fx: readonly CgFxEvent[]): void {
   for (const ev of fx) {
     if (ev.kind === 'upgrade') {
@@ -69,45 +52,73 @@ function handleCgFx(rt: CgRt, fx: readonly CgFxEvent[]): void {
       sdk.happytime();
       continue;
     }
-    emitFx([ev]);
-    sfx.playFxSound(ev);
+    if (ev.kind !== 'fly') emitFx([ev]);
+    if (shouldPlay(ev, fx)) sfx.playFxSound(ev);
     if (ev.kind === 'pop') {
       pulseEl(rt.uiRoot, '.cg-tabletop', ev.combo >= 3 ? 'shake-big' : 'shake', 220);
+      pulseEl(rt.uiRoot, '[data-cg-fever]', 'surge', 240);
       pulseEl(rt.uiRoot, '.cg-score-num', 'bump', 200);
-    } else if (ev.kind === 'waveClear' || ev.kind === 'newBest') {
+    } else if (['waveClear', 'newBest'].includes(ev.kind)) {
       sdk.happytime();
     }
   }
 }
-function dispatchCg(rt: CgRt, a: CgAction): void {
-  const prevSave = rt.state.save;
-  const res = stepCg(rt.state, a);
-  rt.state = res.state;
-  if (rt.state.score < rt.shownScore) rt.shownScore = rt.state.score;
-  if (rt.state.save !== prevSave) {
-    sfx.setUserMuted(rt.state.save.muted);
-    storeCgSave(sdk.writeData, rt.state.save);
-  }
-  const active = isCgActivePlay(rt.state);
-  sfx.setAdMuted(rt.state.adPlaying);
-  sdk.setLive(active && !document.hidden);
-  sfx.setBgmActive(active && !document.hidden);
-  if (res.fx.length > 0) handleCgFx(rt, res.fx);
-  if (res.ad === 'midgame') void sdk.requestAd('midgame', (playing) => dispatchCg(rt, { type: 'ad', playing }));
+const hint = (s: CgState): number => Number(s.idleSec >= 4) + Number(s.idleSec >= 1.2) + s.combo * 3;
+// Between stages the music plays on, softly. An ad or another browser tab stops it.
+function syncPlayback(state: CgState): void {
+  const away = document.hidden || state.adPlaying;
+  const live = isCgActivePlay(state) && !away;
+  sfx.setAdMuted(state.adPlaying);
+  sdk.setLive(live);
+  const between = away ? 'off' : 'soft';
+  sfx.setMusic(live ? 'full' : between);
+  // iOS stops the sound for a call or an ad and does not start it again by itself.
+  if (PHONE && !away) wakeEngine();
+}
+function showResult(rt: CgRt, before: CgState, res: CgStepResult): void {
+  if (res.fx.length > 0) handleCgFx(rt, prepareCollector(before, rt.state, res.fx));
+  const more = PHONE ? { stillGood: () => isFreshBoard(rt.state) } : {};
+  if (res.ad === 'midgame') void sdk.requestAd('midgame', (playing) => dispatchCg(rt, { type: 'ad', playing }), more);
   paintCg(rt);
 }
-
-async function runRewarded(rt: CgRt, onDone: () => void): Promise<void> {
-  const out = await sdk.requestAd('rewarded', (playing) => dispatchCg(rt, { type: 'ad', playing }));
-  if (out === 'finished') onDone();
+function dispatchCg(rt: CgRt, a: CgAction): void {
+  if (boardGone(rt, a)) return;
+  // The game may have been open since yesterday.
+  if (a.type !== 'tick') rt.state = { ...rt.state, today: utcDayKey() };
+  const before = rt.state;
+  const res = stepCg(before, a);
+  if (a.type !== 'tick' || hint(before) !== hint(res.state)) rt.dirty = true;
+  if (['nextStage', 'restart', 'switchTab', 'startStage', 'startDaily', 'refreshDay', 'revive'].includes(a.type)) {
+    resetCollector(rt.uiRoot);
+    resetFx();
+  }
+  rt.state = res.state;
+  rt.shownScore = Math.min(rt.state.score, rt.shownScore);
+  if (rt.state.save !== before.save) {
+    playOn(rt, keepCgSave(rt.state.save));
+    sfx.setMix(rt.state.save);
+  }
+  if (a.type !== 'tick') {
+    keepCgBoards(rt.state);
+    syncPlayback(rt.state);
+  }
+  showResult(rt, before, res);
 }
 
-function triggerBooster(rt: CgRt, arg: string): void {
+function askRevive(rt: CgRt): void {
+  const still = (): boolean => rt.state.modal.kind === 'revive';
+  void askReward({ send: (a) => dispatchCg(rt, a), prize: { type: 'revive' }, still, freeIfNone: PHONE });
+}
+
+function triggerBooster(rt: CgRt, arg: string, byKey = false): void {
   if (!isCgActivePlay(rt.state)) return;
   const id = asBooster(arg);
   if (id === null) return;
-  if (rt.state.charges[id] > 0) dispatchCg(rt, { type: 'booster', id });
-  else if (sdk.canRewarded()) void runRewarded(rt, () => dispatchCg(rt, { type: 'booster', id, free: true }));
+  const works = (): boolean => stepCg(rt.state, { type: 'booster', id, free: true }).fx.length > 0;
+  if (!byKey && works() && pressedTwice(id, performance.now())) return;
+  const spend = (): void => dispatchCg(rt, { type: 'booster', id });
+  const ad = { freeIfNone: PHONE, send: (a: CgAction): void => dispatchCg(rt, a) };
+  pressBooster({ id, left: rt.state.charges[id], works, byKey, spend, ...ad });
 }
 
 function buildActionMap(rt: CgRt): Readonly<Record<string, (el: HTMLElement) => void>> {
@@ -122,60 +133,38 @@ function buildActionMap(rt: CgRt): Readonly<Record<string, (el: HTMLElement) => 
     },
     upgradeStation: (el) => {
       const id = el.dataset['arg'] ?? '';
-      if (isStationId(id)) dispatchCg(rt, { type: 'upgradeStation', id });
+      if (isStationId(id) && !pressedTwice(id, performance.now())) dispatchCg(rt, { type: 'upgradeStation', id });
     },
-    reviveAd: () => void runRewarded(rt, () => dispatchCg(rt, { type: 'revive' })),
+    reviveAd: () => askRevive(rt),
     reviveFree: () => dispatchCg(rt, { type: 'revive' }),
     giveUp: () => dispatchCg(rt, { type: 'giveUp' }),
     restart: () => dispatchCg(rt, { type: 'restart' }),
     pause: () => dispatchCg(rt, { type: 'openModal', kind: 'pause' }),
     resume: () => dispatchCg(rt, { type: 'openModal', kind: 'none' }),
     selectTheme: (el) => {
-      const id = themes.find((theme) => theme === el.dataset['arg']);
-      if (id !== undefined) dispatchCg(rt, { type: 'selectTheme', id });
+      const id = asTheme(el.dataset['arg'] ?? '');
+      if (id !== null) dispatchCg(rt, { type: 'selectTheme', id });
     },
+    music: () => dispatchCg(rt, { type: 'audio', channel: 'musicOff' }),
+    effects: () => dispatchCg(rt, { type: 'audio', channel: 'effectsOff' }),
     mute: () => dispatchCg(rt, { type: 'mute' }),
   };
 }
 function bindCgEvents(rt: CgRt): void {
-  const acts = buildActionMap(rt);
-  rt.uiRoot.addEventListener('pointerdown', (e) => {
-    sfx.unlockAudio();
-    if (!e.isPrimary || e.button !== 0) return;
-    const el = e.target instanceof Element ? e.target.closest('[data-act="pick"]') : null;
-    if (!(el instanceof HTMLElement)) return;
-    e.preventDefault();
-    dispatchCg(rt, { type: 'pick', tileUid: Number(el.dataset['tile'] ?? 0) });
+  bindCgInput({
+    root: rt.uiRoot,
+    state: () => rt.state,
+    dispatch: (a) => dispatchCg(rt, a),
+    acts: buildActionMap(rt),
+    boosterKey: (id) => triggerBooster(rt, id, true),
   });
-  rt.uiRoot.addEventListener('click', (e) => {
-    const el = e.target instanceof Element ? e.target.closest('[data-act]') : null;
-    if (!(el instanceof HTMLElement)) return;
-    const act = el.dataset['act'] ?? '';
-    if (act === 'pick') return;
-    sfx.unlockAudio();
-    if (act !== 'booster') sfx.playUiClick();
-    acts[act]?.(el);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) joinStores(rt);
+    dispatchCg(rt, { type: 'refreshDay', dayKey: utcDayKey() });
   });
-  window.addEventListener('keydown', (e) => onCgKey(rt, e));
-  document.addEventListener('visibilitychange', () => dispatchCg(rt, { type: 'refreshDay', dayKey: utcDayKey() }));
+  window.addEventListener('storage', () => lookForNewer(rt));
 }
 
-const hasModifier = (e: KeyboardEvent): boolean => e.metaKey || e.ctrlKey || e.altKey;
-const canPause = (s: CgState): boolean => isCgActivePlay(s) || s.modal.kind === 'pause';
-function onCgKey(rt: CgRt, e: KeyboardEvent): void {
-  if (hasModifier(e)) return;
-  if (e.key === 'Escape' && canPause(rt.state)) {
-    dispatchCg(rt, { type: 'openModal', kind: rt.state.modal.kind === 'pause' ? 'none' : 'pause' });
-    return;
-  }
-  if (e.key === ' ' && rt.state.modal.kind === 'clear') {
-    e.preventDefault();
-    dispatchCg(rt, { type: 'nextStage' });
-    return;
-  }
-  const b = KEY_BOOSTER[e.key.toLowerCase()];
-  if (b !== undefined) triggerBooster(rt, b);
-}
 function tickGlint(rt: CgRt, dt: number): void {
   if (!isCgActivePlay(rt.state) || (rt.glintTimer -= dt) > 0) return;
   rt.glintTimer = 3.4;
@@ -186,14 +175,17 @@ function tickGlint(rt: CgRt, dt: number): void {
   if (pick) emitTileSparkle(pick.uid);
 }
 function startCgLoop(rt: CgRt): void {
+  syncPlayback(rt.state);
   let last = performance.now();
   const frame = (now: number): void => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     if (dt > 0) {
-      if (rt.shownScore < rt.state.score) {
-        const diff = rt.state.score - rt.shownScore;
-        rt.shownScore = Math.min(rt.state.score, rt.shownScore + Math.max(120, diff * 8) * dt);
+      if (advanceCollector(now, (fx) => handleCgFx(rt, fx))) rt.dirty = true;
+      const goal = displayedState(rt.state).score;
+      if (rt.shownScore < goal) {
+        const diff = goal - rt.shownScore;
+        rt.shownScore = Math.min(goal, rt.shownScore + Math.max(120, diff * 8) * dt);
       }
       tickGlint(rt, dt);
       dispatchCg(rt, { type: 'tick', dt });
@@ -203,47 +195,54 @@ function startCgLoop(rt: CgRt): void {
   };
   requestAnimationFrame(frame);
 }
+function joinAndPlay(rt: CgRt): void {
+  joinStores(rt);
+  syncPlayback(rt.state);
+}
 export async function bootCgApp(): Promise<void> {
   const app = document.getElementById('app');
   if (!app) return;
-
-  app.innerHTML = '';
+  if (PHONE) openPhone();
   const uiRoot = document.createElement('div');
   uiRoot.className = 'ui-root cg-root';
-  app.appendChild(uiRoot);
+  app.replaceChildren(uiRoot);
   mountFxCanvas(app);
-  preloadItems();
-  sfx.preloadAudio();
-  const reload = (): CgState => initCgGame(loadCgSave(sdk.readData), utcDayKey());
+  const joinPortal = (): void => joinAndPlay(rt);
   const rt: CgRt = {
-    state: reload(),
+    state: openGame(joinPortal),
     uiRoot,
-    lastRender: '',
+    dirty: true,
     lastBoardSig: '',
     shownScore: 0,
     glintTimer: 3.2,
     glintCursor: 0,
   };
 
-  await sdk.initSdk(
-    (m) => sfx.setPortalMuted(m),
-    () => {
-      rt.state = reload();
-      rt.shownScore = rt.state.score;
-      sfx.setUserMuted(rt.state.save.muted);
-      dispatchCg(rt, { type: 'refreshDay', dayKey: utcDayKey() });
-    },
-  );
-  rt.state = reload();
-  sfx.setUserMuted(rt.state.save.muted);
+  void loadBoard(rt.state);
+  if (!PHONE)
+    await sdk.initSdk(
+      (m) => sfx.setPortalMuted(m),
+      () => {
+        rt.state = openGame(joinPortal);
+        rt.shownScore = rt.state.score;
+        sfx.setMix(rt.state.save);
+        dispatchCg(rt, { type: 'refreshDay', dayKey: utcDayKey() });
+      },
+      joinPortal,
+    );
+  rt.state = openGame(joinPortal);
+  rt.shownScore = rt.state.score;
+  sfx.setMix(rt.state.save);
+  await loadBoard(rt.state);
 
-  if (import.meta.env.MODE === 'qa') {
+  if (import.meta.env.VITE_QA === '1') {
     window.__CG_QA__ = { state: () => rt.state, dispatch: (a) => dispatchCg(rt, a), sdkLog: sdk.sdkLog };
   }
   paintCg(rt);
   await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  if (PHONE) startPhone(rt, (a) => dispatchCg(rt, a));
   sdk.loadingStop();
   bindCgEvents(rt);
-  sdk.setLive(isCgActivePlay(rt.state) && !document.hidden);
   startCgLoop(rt);
+  void loadRest();
 }

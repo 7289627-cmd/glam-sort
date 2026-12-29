@@ -1,0 +1,19 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+/** 'unknown' is everybody the phone says nothing about: no such law there, an older phone, a "no", or Android. */
+export type AgeGroup = 'child' | 'teen' | 'adult' | 'unknown';
+
+const AgeCheck = registerPlugin<Readonly<{ ask: () => Promise<Readonly<{ group: AgeGroup }>> }>>('AgeCheck');
+
+/**
+ * Texas, and California from January 1, 2027, want an app to ask the phone for the player's age range when it opens.
+ * ios/App/App/AgeCheckPlugin.swift does the asking. The answer only picks the rules for ads and is never saved.
+ */
+export async function askAgeGroup(): Promise<AgeGroup> {
+  if (!Capacitor.isPluginAvailable('AgeCheck')) return 'unknown';
+  try {
+    return (await AgeCheck.ask()).group;
+  } catch {
+    return 'unknown';
+  }
+}

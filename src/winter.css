@@ -1,0 +1,137 @@
+html[data-season='winter'] .cg-studio {
+  --tint: transparent;
+  --wine: #2a1638;
+  background-image: linear-gradient(var(--tint), var(--tint)), url('/ui/winter-wide.webp');
+  /* Zoom only as far as the board area needs, so the houses and the tower stay beside the tiles. */
+  background-size: max(100%, calc(156vh - 10.7vw)) auto;
+}
+html[data-season='winter'] .cg-studio.theme-rose {
+  --tint: #c2185b2e;
+}
+html[data-season='winter'] .cg-studio.theme-sapphire {
+  --tint: #1f4a9a4d;
+}
+html[data-season='winter'] .cg-studio.theme-emerald {
+  --tint: #0f5b524d;
+}
+html[data-season='winter'] .cg-studio.theme-champagne {
+  --tint: #e0a24a30;
+}
+html[data-season='winter'] .cg-studio.theme-berry {
+  --tint: #6b0f334d;
+}
+html[data-season='winter'] :is(.cg-topbar, .cg-dock) {
+  background: linear-gradient(180deg, #4a1d4b, #2a1638 95%);
+}
+html[data-season='winter'] .cg-tab.active {
+  background: linear-gradient(#c2185b, #d42660);
+}
+html[data-season='winter'] .cg-ic-btn {
+  background: linear-gradient(#7a4a86, #3d1a49);
+}
+html[data-season='winter'] .cg-tray-wrap {
+  background: linear-gradient(#25102f, #4a1d4b);
+}
+html[data-season='winter'] .cg-tray-slot {
+  background: #1d0b26;
+}
+html[data-season='winter'] .cg-tray-slot::before {
+  background: #6b4a7a;
+}
+html[data-season='winter'] .cg-boost.sky {
+  --tone: #2a6cc4;
+  --edge: #173f7d;
+}
+html[data-season='winter'] .cg-boost.pink {
+  --tone: #d91c57;
+  --edge: #8f1040;
+}
+html[data-season='winter'] .cg-boost.mint {
+  --tone: #07796a;
+  --edge: #044c43;
+}
+html[data-season='winter'] .cg-dock::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(100% + 1px);
+  height: 11px;
+  background: url('/ui/snow-ledge.svg') 0 100%/420px 11px repeat-x;
+  pointer-events: none;
+}
+html[data-season='winter'] .cg-tabletop {
+  background: radial-gradient(ellipse 50% 68% at center, #3a225a66, transparent);
+}
+html[data-season='winter'] .cg-tabletop::before,
+html[data-season='winter'] .cg-tabletop::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 5%, #000 9% 91%, transparent 95%);
+  mask-image: linear-gradient(90deg, transparent 5%, #000 9% 91%, transparent 95%);
+}
+html[data-season='winter'] .cg-tabletop::before {
+  inset: -320px 0 0;
+  background: url('/ui/snow-far.svg') 0 0/320px;
+  opacity: 0.75;
+  animation: snow-far 26s linear infinite;
+}
+html[data-season='winter'] .cg-tabletop::after {
+  inset: -400px 0 0;
+  background: url('/ui/snow-near.svg') 0 0/400px;
+  opacity: 0.6;
+  animation: snow-near 17s linear infinite;
+}
+html[data-season='winter'] .cg-root:has(.modal-backdrop) .cg-tabletop::before,
+html[data-season='winter'] .cg-root:has(.modal-backdrop) .cg-tabletop::after {
+  animation-play-state: paused;
+}
+@keyframes snow-far {
+  50% {
+    transform: translate(-12px, 160px);
+  }
+  to {
+    transform: translate(0, 320px);
+  }
+}
+@keyframes snow-near {
+  50% {
+    transform: translate(-22px, 200px);
+  }
+  to {
+    transform: translate(0, 400px);
+  }
+}
+html[data-season='winter'] .cg-room-canvas {
+  background-image: url('/ui/winter-salon.svg');
+}
+html[data-season='winter'] .cg-room-head {
+  background: linear-gradient(#eaf1fa, #fff8f2);
+  color: #4a1638;
+}
+html[data-season='winter'] .cg-root .modal-backdrop {
+  background: radial-gradient(ellipse, #4a1d4b66, #1d0b26d9);
+}
+html[data-season='winter'] .cg-map-view {
+  background: linear-gradient(#2a163840, #2a163840), url('/ui/winter-wide.webp') center/cover;
+}
+@media (max-width: 760px), (max-aspect-ratio: 11/10) {
+  html[data-season='winter'] .cg-studio {
+    background-image: linear-gradient(var(--tint), var(--tint)), url('/ui/winter-portrait.webp');
+    background-size: cover;
+  }
+  html[data-season='winter'] .cg-map-view {
+    background-image: linear-gradient(#2a163840, #2a163840), url('/ui/winter-portrait.webp');
+  }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 11/10) {
+  html[data-season='winter'] :is(.cg-stage-pill, .cg-fever-pill) {
+    background: #2a1638d9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season='winter'] .cg-tabletop::before,
+  html[data-season='winter'] .cg-tabletop::after {
+    animation: none;
+  }
+}

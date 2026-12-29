@@ -48,7 +48,7 @@ function applyMagnet(s: CgState, resolveMatch: CgMatchResolver): CgStepResult | 
     .slice(0, need);
   if (pulled.length === 0) return null;
   const pulledIds = new Set(pulled.map((t) => t.uid));
-  const fx: CgFxEvent[] = [];
+  const fx: CgFxEvent[] = [{ kind: 'magnet' }];
   let tray = s.tray;
   for (const t of pulled) {
     const [nt, toSlot] = insertGrouped(tray, { uid: t.uid, kind: t.kind, originX: t.x, originY: t.y, originZ: t.z });

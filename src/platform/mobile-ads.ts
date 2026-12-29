@@ -2,13 +2,19 @@ import {
   AdMob,
   AdmobConsentStatus,
   InterstitialAdPluginEvents as Interstitial,
+  MaxAdContentRating,
   RewardAdPluginEvents as Reward,
 } from '@capacitor-community/admob';
+import type { AdMobInitializationOptions, AdOptions } from '@capacitor-community/admob';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Capacitor } from '@capacitor/core';
+import { runAd } from './ad-request';
+import { askAgeGroup } from './age-check';
+import type { AgeGroup } from './age-check';
+import { readLocal, writeLocal } from './sdk';
+import type { AdCall, AdHooks, AdOutcome } from './ad-request';
 
 export type MobileAdKind = 'midgame' | 'rewarded';
-export type MobileAdOutcome = 'finished' | 'error' | 'disabled' | 'cancelled' | 'unavailable';
 
 const TEST_IDS = {
   android: {
@@ -51,6 +57,19 @@ async function requestIosTracking(): Promise<void> {
   }
 }
 
+let age: AgeGroup = 'unknown';
+const underAge = (): boolean => age === 'child' || age === 'teen';
+
+/** The game is rated 4+, so everybody gets only ads made for everyone. Google takes one of the two age marks, not both. */
+function adRules(): AdMobInitializationOptions {
+  const rules = {
+    initializeForTesting: import.meta.env.VITE_ADMOB_TESTING !== '0',
+    maxAdContentRating: MaxAdContentRating.General,
+  };
+  if (age === 'child') return { ...rules, tagForChildDirectedTreatment: true };
+  return age === 'teen' ? { ...rules, tagForUnderAgeOfConsent: true } : rules;
+}
+
 let privacyRequired = false;
 let initialized = false;
 let busy = false;
@@ -59,7 +78,7 @@ export const adsReady = (): boolean => ready;
 
 const requiresOptions = (status: string): boolean => status === 'REQUIRED';
 async function checkConsent(options: boolean): Promise<boolean> {
-  let info = await AdMob.requestConsentInfo();
+  let info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: underAge() });
   privacyRequired = requiresOptions(info.privacyOptionsRequirementStatus);
   if (!options && info.isConsentFormAvailable === true && info.status === AdmobConsentStatus.REQUIRED) {
     info = await AdMob.showConsentForm();
@@ -74,10 +93,13 @@ async function consentFlow(options: boolean): Promise<void> {
   ready = false;
   try {
     if (options) await AdMob.showPrivacyOptionsForm();
-    else await requestIosTracking();
+    else {
+      age = await askAgeGroup();
+      if (!underAge()) await requestIosTracking();
+    }
     const allowed = await checkConsent(options);
     if (!allowed) return;
-    if (!initialized) await AdMob.initialize({ initializeForTesting: import.meta.env.VITE_ADMOB_TESTING !== '0' });
+    if (!initialized) await AdMob.initialize(adRules());
     initialized = true;
     ready = true;
   } catch {
@@ -89,7 +111,9 @@ async function consentFlow(options: boolean): Promise<void> {
 export const initMobileAds = (): Promise<void> => consentFlow(false);
 export const showPrivacyOptions = (): Promise<void> => consentFlow(true);
 
-function failure(error: unknown): MobileAdOutcome {
+/** An ad that could not be loaded, for whatever reason, was never the player's choice. That includes a lost network. */
+function failure(error: unknown, loaded: boolean): AdOutcome {
+  if (!loaded) return 'unavailable';
   const record = typeof error === 'object' && error !== null ? error : {};
   const code = 'code' in record ? String(record.code) : '';
   const message = 'message' in record ? String(record.message) : String(error);
@@ -103,7 +127,14 @@ function failure(error: unknown): MobileAdOutcome {
   return 'error';
 }
 
-type Session = { closed: boolean; handles: PluginListenerHandle[]; end: (result: MobileAdOutcome) => void };
+type Session = {
+  closed: boolean;
+  loaded: boolean;
+  handles: PluginListenerHandle[];
+  call: AdCall;
+  /** False when we stopped waiting, or the player has moved on: then the ad must not go on screen. */
+  welcome: () => boolean;
+};
 const isOpen = (session: Session): boolean => !session.closed;
 async function register(session: Session, pending: Promise<PluginListenerHandle>): Promise<void> {
   const handle = await pending;
@@ -111,69 +142,86 @@ async function register(session: Session, pending: Promise<PluginListenerHandle>
   else session.handles.push(handle);
 }
 
-async function present(kind: MobileAdKind, session: Session): Promise<void> {
-  const options = { adId: unitId(kind), isTesting: import.meta.env.VITE_ADMOB_TESTING !== '0' };
-  const { end } = session;
-  if (kind === 'rewarded') {
-    await AdMob.prepareRewardVideoAd(options);
-    if (session.closed) return;
-    let earned = false;
-    await Promise.all([
-      register(
-        session,
-        AdMob.addListener(Reward.Rewarded, () => {
-          earned = true;
-        }),
-      ),
-      register(
-        session,
-        AdMob.addListener(Reward.Dismissed, () => end(earned ? 'finished' : 'cancelled')),
-      ),
-      register(
-        session,
-        AdMob.addListener(Reward.FailedToShow, () => end('error')),
-      ),
-    ]);
-    if (isOpen(session)) await AdMob.showRewardVideoAd();
-  } else {
-    await AdMob.prepareInterstitial(options);
-    if (session.closed) return;
-    await Promise.all([
-      register(
-        session,
-        AdMob.addListener(Interstitial.Dismissed, () => end('finished')),
-      ),
-      register(
-        session,
-        AdMob.addListener(Interstitial.FailedToShow, () => end('error')),
-      ),
-    ]);
-    if (isOpen(session)) await AdMob.showInterstitial();
+async function presentReward(options: AdOptions, session: Session): Promise<void> {
+  const { started, end } = session.call;
+  await AdMob.prepareRewardVideoAd(options);
+  session.loaded = true;
+  if (!session.welcome()) {
+    end('disabled');
+    return;
   }
+  let earned = false;
+  const on = [
+    AdMob.addListener(Reward.Showed, started),
+    AdMob.addListener(Reward.Rewarded, () => {
+      earned = true;
+    }),
+    AdMob.addListener(Reward.Dismissed, () => end(earned ? 'finished' : 'cancelled')),
+    AdMob.addListener(Reward.FailedToShow, () => end('error')),
+  ];
+  await Promise.all(on.map((pending) => register(session, pending)));
+  if (isOpen(session)) await AdMob.showRewardVideoAd();
 }
 
-export async function showMobileAd(kind: MobileAdKind, onState: (playing: boolean) => void): Promise<MobileAdOutcome> {
-  if (!ready || busy) return 'disabled';
+/** Loaded but not shown, because it came too late for that break. The next break uses it. */
+let spareInterstitial = false;
+async function presentInterstitial(options: AdOptions, session: Session): Promise<void> {
+  const { started, end } = session.call;
+  if (!spareInterstitial) await AdMob.prepareInterstitial(options);
+  spareInterstitial = true;
+  session.loaded = true;
+  if (!session.welcome()) {
+    end('disabled');
+    return;
+  }
+  const on = [
+    AdMob.addListener(Interstitial.Showed, started),
+    AdMob.addListener(Interstitial.Dismissed, () => end('finished')),
+    AdMob.addListener(Interstitial.FailedToShow, () => end('error')),
+  ];
+  await Promise.all(on.map((pending) => register(session, pending)));
+  if (!isOpen(session)) return;
+  spareInterstitial = false;
+  await AdMob.showInterstitial();
+}
+
+/** The game counts the wait between ads while it runs. This keeps it when the app is closed and opened again. */
+const LAST_AD_KEY = 'glam_sort_last_ad';
+function tooSoon(kind: MobileAdKind): boolean {
+  const ago = Date.now() - Number(readLocal(LAST_AD_KEY) ?? 0);
+  return kind === 'midgame' && ago >= 0 && ago < 150_000;
+}
+
+export async function showMobileAd(
+  kind: MobileAdKind,
+  onState: AdHooks['onState'],
+  more: Omit<AdHooks, 'onState'> = {},
+): Promise<AdOutcome> {
+  if (!ready || busy || tooSoon(kind)) return 'disabled';
   busy = true;
-  onState(true);
+  const options = { adId: unitId(kind), isTesting: import.meta.env.VITE_ADMOB_TESTING !== '0' };
+  const present = kind === 'rewarded' ? presentReward : presentInterstitial;
   try {
-    return await new Promise<MobileAdOutcome>((resolve) => {
+    const stamped = (playing: boolean): void => {
+      writeLocal(LAST_AD_KEY, String(Date.now()));
+      onState(playing);
+    };
+    return await runAd({ ...more, onState: stamped }, (call) => {
+      const end = (out: AdOutcome): void => {
+        session.closed = true;
+        for (const h of session.handles.splice(0)) void h.remove().catch(() => undefined);
+        call.end(out);
+      };
       const session: Session = {
         closed: false,
+        loaded: false,
         handles: [],
-        end(result) {
-          if (session.closed) return;
-          session.closed = true;
-          window.clearTimeout(timer);
-          for (const h of session.handles) void h.remove().catch(() => undefined);
-          resolve(result);
-        },
+        call: { ...call, end },
+        welcome: () => call.waiting() && more.stillGood?.() !== false,
       };
-      const timer = window.setTimeout(() => session.end('error'), 180000);
-      void present(kind, session).catch((err: unknown) => session.end(failure(err)));
+      void present(options, session).catch((err: unknown) => end(failure(err, session.loaded)));
     });
   } finally {
     busy = false;
-    onState(false);
   }
 }

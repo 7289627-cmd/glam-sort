@@ -12,6 +12,10 @@ export type LayoutDef = {
   readonly cols: number;
   readonly rows: number;
   readonly slots: readonly SlotPos[];
+  /** A picture with a top and a bottom. A phone held upright does not turn it on its side. */
+  readonly upright?: boolean;
+  /** How many kinds of item, "?" tiles and frozen tiles it has. Without this the stage number decides. */
+  readonly mix?: readonly [number, number, number];
 };
 
 const grid = (xs: readonly number[], ys: readonly number[], z: number): readonly SlotPos[] =>

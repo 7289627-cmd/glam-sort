@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const TARGETS = ['dist-mobile', 'dist-crazygames-basic', 'dist-crazygames', 'dist-itch'];
+const ONLY = process.argv[2];
+const TARGETS = ['dist-mobile', 'dist-crazygames-basic', 'dist-crazygames', 'dist-itch'].filter(
+  (name) => ONLY === undefined || name === ONLY,
+);
 const MAX_MB = 12;
 const MAX_FILES = 120;
 
@@ -16,33 +19,53 @@ function walk(dir) {
   return out;
 }
 
+/** A browser shows a white page while a style file in the head is on its way. */
+function verifyFirstColor(name, html) {
+  const late = html.indexOf('rel="stylesheet"') > html.indexOf('<body>');
+  if (name !== 'dist-mobile' && !late) throw Error(name + ' stays white until its style files have come');
+}
+
+function verifyStandalone(js, html) {
+  if (!js.includes('cg-studio')) throw Error('dist-itch does not open the new edition');
+  if (/\.requestAd(?:\?\.)?\(/.test(js)) throw Error('dist-itch can request ads');
+  if (/(?:src|href)="(?:https?:)?\/\//.test(html)) throw Error('dist-itch loads something from another site');
+}
+
+/** Apps have gone out without their ad code before. This also holds what the stores and the law ask for. */
+const APP_MUST_HAVE = [
+  'requestTrackingAuthorization',
+  'AdMob',
+  '.initialize(',
+  'initializeForTesting',
+  'requestConsentInfo',
+  'showConsentForm',
+  'canRequestAds',
+  'showPrivacyOptionsForm',
+  'Privacy Options',
+  'phone-privacy',
+  'https://7289627-cmd.github.io/glam-sort/privacy-policy.html',
+  'https://7289627-cmd.github.io/glam-sort/support.html',
+  'maxAdContentRating',
+  'tagForChildDirectedTreatment',
+  'AgeCheck',
+];
+function verifyApp(js, files) {
+  for (const token of APP_MUST_HAVE) if (!js.includes(token)) throw Error('dist-mobile missing ' + token);
+  if (!files.some((f) => f.endsWith('licenses.txt'))) throw Error('dist-mobile has no licenses.txt');
+}
 function verifyBundle(name, files, html) {
+  verifyFirstColor(name, html);
   const js = files
     .filter((f) => f.endsWith('.js'))
     .map((f) => fs.readFileSync(f, 'utf8'))
     .join('\n');
-  const policy = 'https://7289627-cmd.github.io/glam-sort/privacy-policy.html';
-  const required =
-    name === 'dist-mobile'
-      ? [
-          'requestTrackingAuthorization',
-          'AdMob',
-          '.initialize(',
-          'initializeForTesting',
-          'requestConsentInfo',
-          'showConsentForm',
-          'canRequestAds',
-          'showPrivacyOptionsForm',
-          'Privacy Options',
-          policy,
-        ]
-      : [];
+  if (name === 'dist-mobile') verifyApp(js, files);
   if (name.includes('crazygames')) {
     const requestsAds = /\.requestAd(?:\?\.)?\(/.test(js);
     if (requestsAds === name.endsWith('-basic')) throw Error(name + ' has incorrect ad request capability');
     if ((js + html).includes('privacy-policy.html')) throw Error(name + ' contains external policy link');
   }
-  for (const token of required) if (!js.includes(token)) throw Error(name + ' missing ' + token);
+  if (name === 'dist-itch') verifyStandalone(js, html);
 }
 function checkTarget(name) {
   const dir = path.join(ROOT, name);

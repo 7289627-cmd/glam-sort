@@ -2,6 +2,7 @@ import type { CgState } from '../core/cg-types';
 import { blockedUidSet } from '../core/layouts';
 import type { ItemKind, Tile, WaveSpec } from '../core/types';
 import { ICON } from './icons';
+import { itemName, itemSrc } from './season';
 import { setImgSrc } from './shell';
 
 type CgBoardCtx = Readonly<{
@@ -44,7 +45,7 @@ function createCgTileEl(t: Tile): HTMLButtonElement {
   el.dataset['act'] = 'pick';
   el.dataset['tile'] = String(t.uid);
   el.dataset['sig'] = '';
-  el.innerHTML = `<span class="cg-tile-face"><span class="cg-tile-sheen"></span><span class="cg-tap-hand" hidden>👆</span><img class="cg-tile-img" alt="" draggable="false" /><span class="cg-mystery-veil" hidden>${ICON.question}</span><span class="cg-ice-veil" hidden>${ICON.ice}</span></span>`;
+  el.innerHTML = `<span class="cg-tile-face"><span class="cg-tile-sheen"></span><span class="cg-tap-hand" hidden>${ICON.hand}</span><img class="cg-tile-img" alt="" draggable="false" /><span class="cg-mystery-veil" hidden>${ICON.question}</span><span class="cg-ice-veil" hidden>${ICON.ice}</span></span>`;
   return el;
 }
 function positionTile(el: HTMLButtonElement, t: Tile, idx: number, spec: WaveSpec): void {
@@ -57,6 +58,8 @@ function positionTile(el: HTMLButtonElement, t: Tile, idx: number, spec: WaveSpe
   el.style.width = `${100 / spec.cols}%`;
   el.style.height = `${100 / spec.rows}%`;
   el.style.zIndex = String(t.z * 30 + t.y * 2 + 1);
+  el.style.setProperty('--x', String(t.x));
+  el.style.setProperty('--y', String(t.y));
   el.style.setProperty('--z', String(t.z));
   el.style.setProperty('--d', `${((t.x + t.y + t.z) * 0.21).toFixed(2)}s`);
   el.style.setProperty('--i', String(idx));
@@ -77,7 +80,7 @@ function patchTileOverlays(el: HTMLButtonElement, t: Tile, showHand: boolean): v
   const img = el.querySelector<HTMLImageElement>('.cg-tile-img');
   if (img) {
     if (t.mystery) img.hidden = true;
-    else setImgSrc(img, `./items/${t.kind}.webp`, t.kind);
+    else setImgSrc(img, itemSrc(t.kind), itemName(t.kind));
   }
   const mVeil = el.querySelector<HTMLElement>('.cg-mystery-veil');
   if (mVeil) mVeil.hidden = !t.mystery;
@@ -90,17 +93,23 @@ function patchTileOverlays(el: HTMLButtonElement, t: Tile, showHand: boolean): v
 const tileSig = (t: Tile, blocked: boolean, accent: string, flags: readonly [boolean, boolean]): string =>
   `${t.kind}:${Number(blocked)}:${Number(t.mystery)}:${Number(t.ice)}:${accent}:${Number(flags[0])}:${Number(flags[1])}`;
 
+const awakens = (el: HTMLElement, t: Tile, blocked: boolean): boolean =>
+  el.classList.contains('blocked') && !blocked && !t.ice;
 function patchTileEl(el: HTMLButtonElement, t: Tile, x: CgBoardCtx): void {
   const blocked = x.blocked.has(t.uid);
   const accent = tileAccent(t, blocked, x);
   const showHand = x.guide && t.uid === x.guideFirstUid;
   const sig = tileSig(t, blocked, accent, [x.deal, showHand]);
   if (el.dataset['sig'] === sig) return;
+  const awake = awakens(el, t, blocked);
+  const thawed = el.classList.contains('iced') && !t.ice;
   const prevMystery = (el.dataset['sig'] ?? '').split(':')[2] === '1';
   el.dataset['sig'] = sig;
   el.className = tileClass(t, blocked, accent, [x.deal, prevMystery && !t.mystery]);
+  el.classList.toggle('awake', awake);
+  el.classList.toggle('thawed', thawed);
   el.disabled = blocked || t.ice;
-  el.setAttribute('aria-label', t.mystery ? 'mystery' : t.kind);
+  el.setAttribute('aria-label', t.mystery ? 'mystery' : itemName(t.kind));
   patchTileOverlays(el, t, showHand);
 }
 
@@ -120,20 +129,23 @@ function findGuideUid(s: CgState, blocked: ReadonlySet<number>, guide: boolean):
   return hit?.uid ?? -1;
 }
 
+const showGuide = (s: CgState): boolean =>
+  s.mode === 'journey' && s.spec.wave === 1 && s.cleared === 0 && s.tray.length < 6 && s.modal.kind === 'none';
 export function patchCgBoard(root: HTMLElement, s: CgState, pairs: ReadonlySet<ItemKind>, deal: boolean): void {
   const stage = root.querySelector<HTMLElement>('[data-cg-stage]');
   if (!stage) return;
   stage.style.setProperty('--cols', String(s.spec.cols));
   stage.style.setProperty('--rows', String(s.spec.rows));
+  stage.classList.toggle('upright', s.spec.upright === true);
   const blocked = blockedUidSet(s.tiles);
-  const guide = s.mode === 'journey' && s.spec.wave === 1 && s.cleared === 0 && s.modal.kind === 'none';
+  const guide = showGuide(s);
   const ctx: CgBoardCtx = {
     spec: s.spec,
     blocked,
     guide,
     guideFirstUid: findGuideUid(s, blocked, guide),
     pairs,
-    idle: idleHintKind(s, blocked, guide),
+    idle: s.tray.length === 6 ? null : idleHintKind(s, blocked, guide),
     deal,
   };
   const existing = collectNodes(stage, new Set(s.tiles.map((t) => t.uid)));

@@ -3,6 +3,8 @@ import type { BoutiqueLevels } from '../core/cg-boutique';
 import type { CgSave } from '../core/cg-types';
 import type { ThemeId } from '../core/types';
 
+/** The boards in play. They are the last few minutes, not progress. */
+export const BOARDS_KEY = 'glam_sort_cg_boards_v1';
 export const CG_SAVE_KEY = 'glam_sort_cg_save_v9';
 
 const isTheme = (v: unknown): v is ThemeId =>
@@ -15,6 +17,7 @@ const intOr = (v: unknown, fb: number, min = 0): number =>
 export const defaultCgSave = (): CgSave => ({
   bonus: { undo: 0, magnet: 0, shuffle: 0 },
   v: 9,
+  tag: '',
   bestScore: 0,
   unlockedStage: 1,
   stageStars: {},
@@ -24,6 +27,8 @@ export const defaultCgSave = (): CgSave => ({
   dailyDoneDay: '',
   dailyStreak: 0,
   theme: 'velvet',
+  musicOff: false,
+  effectsOff: false,
   muted: false,
   runs: 0,
 });
@@ -64,6 +69,7 @@ export function loadCgSave(read: (k: string) => string | null): CgSave {
     return {
       bonus: { undo: intOr(bonus['undo'], 0), magnet: intOr(bonus['magnet'], 0), shuffle: intOr(bonus['shuffle'], 0) },
       v: 9,
+      tag: typeof o['tag'] === 'string' ? o['tag'] : '',
       bestScore: intOr(o['bestScore'], 0),
       unlockedStage: intOr(o['unlockedStage'], 1, 1),
       stageStars: parseStageStars(o['stageStars']),
@@ -73,14 +79,12 @@ export function loadCgSave(read: (k: string) => string | null): CgSave {
       dailyDoneDay: typeof o['dailyDoneDay'] === 'string' ? o['dailyDoneDay'] : '',
       dailyStreak: intOr(o['dailyStreak'], 0),
       theme: isTheme(o['theme']) ? o['theme'] : 'velvet',
+      musicOff: o['musicOff'] === true,
+      effectsOff: o['effectsOff'] === true,
       muted: o['muted'] === true,
       runs: intOr(o['runs'], 0),
     };
   } catch {
     return fb;
   }
-}
-
-export function storeCgSave(write: (k: string, v: string) => void, s: CgSave): void {
-  write(CG_SAVE_KEY, JSON.stringify(s));
 }

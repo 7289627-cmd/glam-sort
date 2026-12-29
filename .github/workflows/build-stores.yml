@@ -10,7 +10,11 @@ on:
       ios_build_number:
         description: 'iOS CFBundleVersion / Android versionCode (increment each upload)'
         required: true
-        default: '3'
+        default: '10'
+      ios_version:
+        description: 'iOS version players see. 1.0 until Apple has approved 1.0, then 1.1 or higher'
+        required: true
+        default: '1.0'
 
 jobs:
   quality:
@@ -121,6 +125,7 @@ jobs:
         working-directory: ios/App
         env:
           BUILD_NUM: ${{ inputs.ios_build_number }}
+          IOS_VERSION: ${{ inputs.ios_version }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -156,11 +161,17 @@ jobs:
             PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$PROFILE_PLIST")
             cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
             echo "Installed provisioning profile: $PROFILE_NAME ($PROFILE_UUID)"
+            # Asking for the player's age range needs Apple's permission in this profile. Claiming it without breaks signing.
+            GLAM_ENTITLEMENTS=""
+            if /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.declared-age-range' /dev/stdin <<< "$PROFILE_PLIST"; then
+              GLAM_ENTITLEMENTS="App/App.entitlements"
+            fi
+            echo "Age range permission: ${GLAM_ENTITLEMENTS:-not in this profile, so the app treats every age as unknown}"
 
             # 4. Archive App target with Apple Distribution cert (also signs embedded XCFrameworks like UserMessagingPlatform)
             xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
               -destination 'generic/platform=iOS' \
-              CURRENT_PROJECT_VERSION="$BUILD_NUM" \
+              CURRENT_PROJECT_VERSION="$BUILD_NUM" MARKETING_VERSION="$IOS_VERSION" GLAM_ENTITLEMENTS="$GLAM_ENTITLEMENTS" \
               -archivePath build/GlamSort.xcarchive archive
 
             # 5. Export signed .ipa & upload directly to App Store Connect
@@ -204,7 +215,7 @@ jobs:
           else
             echo "Apple signing secrets not set — building unsigned xcarchive only."
             xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
-              CURRENT_PROJECT_VERSION="$BUILD_NUM" DEVELOPMENT_TEAM="GFV2WKFK58" \
+              CURRENT_PROJECT_VERSION="$BUILD_NUM" MARKETING_VERSION="$IOS_VERSION" DEVELOPMENT_TEAM="GFV2WKFK58" \
               -archivePath build/GlamSort.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
           fi
       - uses: actions/upload-artifact@v4

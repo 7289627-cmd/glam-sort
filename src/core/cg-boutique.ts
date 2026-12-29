@@ -108,13 +108,11 @@ export function totalBoutiqueUpgrades(levels: BoutiqueLevels): number {
 
 export const MAX_BOUTIQUE_UPGRADES = BOUTIQUE_STATIONS.length * 3;
 
+/** How many upgrades these stars buy together, the cheapest first. */
 export function affordableUpgradeCount(stars: number, levels: BoutiqueLevels): number {
-  let count = 0;
-  for (const st of BOUTIQUE_STATIONS) {
-    const cost = nextUpgradeCost(st, levels[st.id]);
-    if (cost !== null && stars >= cost) count += 1;
-  }
-  return count;
+  const costs = BOUTIQUE_STATIONS.map((st) => nextUpgradeCost(st, levels[st.id]) ?? Infinity).sort((a, b) => a - b);
+  let left = stars;
+  return costs.filter((cost) => (left -= cost) >= 0).length;
 }
 
 export function cgThemeUnlocked(levels: BoutiqueLevels, theme: ThemeId): boolean {

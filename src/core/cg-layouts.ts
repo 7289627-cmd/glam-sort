@@ -1,25 +1,24 @@
-import { CG_LAYOUTS_PART_A, cgGrid, cgPts } from './cg-layouts-a';
+import { CG_LAYOUTS_PART_A } from './cg-layouts-a';
+import { CG_LAYOUTS_PART_C } from './cg-layouts-c';
+import { CG_LAYOUTS_BEFORE } from './cg-layouts-before';
+import { cgGrid, cgPts, picture } from './cg-picture';
 import type { LayoutDef } from './layouts';
 
 // Stages 10–18: larger panoramic 8×5 & 10×5 4-layer formations
 const CG_LAYOUTS_PART_B: readonly LayoutDef[] = [
+  // 24 + 22 + 7 + 2 + 2 = 57 tiles (19 triples)
   {
-    id: 'terrace',
-    name: 'EIFFEL TERRACE',
-    cols: 8,
-    rows: 5,
-    // 32 + 16 + 7 + 2 = 57 tiles (19 triples)
-    slots: [
-      ...cgGrid([0, 2, 4, 6, 8, 10, 12, 14], [6, 8], 0),
-      ...cgGrid([2, 4, 6, 8, 10, 12], [2, 4], 0),
-      ...cgGrid([4, 6, 8, 10], [0], 0),
-      ...cgGrid([1, 3, 5, 7, 9, 11, 13], [7], 1),
-      ...cgGrid([3, 5, 7, 9, 11], [5], 1),
-      ...cgGrid([4, 6, 8, 10], [2], 1),
-      ...cgGrid([3, 5, 7, 9, 11], [6], 2),
-      ...cgGrid([6, 8], [3], 2),
-      ...cgGrid([6, 8], [5], 3),
-    ],
+    ...picture(
+      'terrace',
+      'EIFFEL TERRACE',
+      [17, 13, 10],
+      '0:7 2:7 4:6-8 6:5-9 8:3-11 10:1-5,9-13 12:0-4,10-14',
+      '0:7 2:7 4:6-8 6:5-9 8:3-11 10:3-5,9-11 12:0-4,10-14',
+      '1:7 3:7 6:7 8:6-8 11:3,11',
+      '11:3,11',
+      '11:3,11',
+    ),
+    rows: 7,
   },
   {
     id: 'couture',
@@ -73,24 +72,18 @@ const CG_LAYOUTS_PART_B: readonly LayoutDef[] = [
       ),
     ],
   },
+  // 30 + 20 + 11 + 5 = 66 tiles (22 triples)
   {
-    id: 'fountain',
-    name: 'GOLDEN FOUNTAIN',
-    cols: 10,
-    rows: 5,
-    // 36 + 18 + 9 + 3 = 66 tiles (22 triples)
-    slots: [
-      ...cgGrid([0, 2, 4, 6, 8, 10, 12, 14, 16, 18], [6, 8], 0),
-      ...cgGrid([2, 4, 6, 8, 10, 12, 14, 16], [4], 0),
-      ...cgGrid([4, 6, 8, 10, 12, 14], [2], 0),
-      ...cgGrid([8, 10], [0], 0),
-      ...cgGrid([1, 3, 5, 7, 9, 11, 13, 15, 17], [7], 1),
-      ...cgGrid([3, 5, 7, 9, 11, 13, 15], [5], 1),
-      ...cgGrid([8, 10], [2], 1),
-      ...cgGrid([5, 7, 9, 11, 13], [6], 2),
-      ...cgGrid([6, 8, 10, 12], [4], 2),
-      ...cgGrid([7, 9, 11], [5], 3),
-    ],
+    ...picture(
+      'fountain',
+      'GOLDEN FOUNTAIN',
+      [18, 14, 10],
+      '0:2-4,10-12 2:1,5-9,13 4:0,7,14 6:0-14 8:3-11 10:7 12:4-10',
+      '0:3,11 2:6-8 4:7 6:1-13 8:4-10 10:7 12:5-9',
+      '2:7 6:2-12 8:5-9 12:7',
+      '6:3-11',
+    ),
+    rows: 7,
   },
   {
     id: 'atelier',
@@ -105,21 +98,18 @@ const CG_LAYOUTS_PART_B: readonly LayoutDef[] = [
       ...cgGrid([8, 10], [4], 3),
     ],
   },
+  // 36 + 25 + 7 + 1 = 69 tiles (23 triples)
   {
-    id: 'cathedral',
-    name: 'VELVET CATHEDRAL',
-    cols: 10,
-    rows: 5,
-    // 38 + 20 + 8 + 3 = 69 tiles (23 triples)
-    slots: [
-      ...cgGrid([0, 2, 4, 6, 8, 10, 12, 14, 16, 18], [4, 6, 8], 0),
-      ...cgGrid([2, 6, 8, 10, 12, 16], [2], 0),
-      ...cgGrid([8, 10], [0], 0),
-      ...cgGrid([1, 3, 5, 7, 9, 11, 13, 15, 17], [5, 7], 1),
-      ...cgGrid([8, 10], [2], 1),
-      ...cgGrid([3, 7, 11, 15], [5, 7], 2),
-      ...cgGrid([7, 9, 11], [6], 3),
-    ],
+    ...picture(
+      'cathedral',
+      'VELVET CATHEDRAL',
+      [18, 14, 10],
+      '0:7 2:6-8 4:1,5-9,13 6:0-14 8:0-14 10:0-4,10-14 12:0-4,10-14',
+      '1:7 3:1,6-8,13 5:5-9 7:1-13 9:1-5,9-13 11:1-3,11-13',
+      '2:7 4:7 6:7 9:5,9 11:2,12',
+      '5:7',
+    ),
+    rows: 7,
   },
   {
     id: 'gallery',
@@ -152,7 +142,7 @@ const CG_LAYOUTS_PART_B: readonly LayoutDef[] = [
   },
 ];
 
-export const CG_LAYOUTS: readonly LayoutDef[] = [...CG_LAYOUTS_PART_A, ...CG_LAYOUTS_PART_B];
+export const CG_LAYOUTS: readonly LayoutDef[] = [...CG_LAYOUTS_PART_A, ...CG_LAYOUTS_PART_B, ...CG_LAYOUTS_PART_C];
 
 export const DAILY_LAYOUT: LayoutDef = {
   id: 'daily-prism',
@@ -172,6 +162,12 @@ export function cgLayoutForStage(stage: number): LayoutDef {
   const idx = Math.max(0, Math.floor(stage) - 1) % CG_LAYOUTS.length;
   return CG_LAYOUTS[idx] ?? DAILY_LAYOUT;
 }
+
+/** The board a stage had before. Until there were 36, the first 18 came round again from stage 19 on. */
+export const cgEarlierLayout = (stage: number): LayoutDef => {
+  const first = ((stage - 1) % 18) + 1;
+  return CG_LAYOUTS_BEFORE[first] ?? cgLayoutForStage(first);
+};
 
 export function dailySeedFromKey(dayKey: string): number {
   let h = 2166136261;

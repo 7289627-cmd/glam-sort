@@ -12,6 +12,7 @@ const mock = vi.hoisted(() => {
   return {
     listeners,
     consent,
+    ask: vi.fn(() => Promise.resolve({ group: 'unknown' })),
     api: {
       requestConsentInfo: vi.fn().mockResolvedValue(consent),
       showConsentForm: vi.fn().mockResolvedValue(consent),
@@ -28,18 +29,24 @@ const mock = vi.hoisted(() => {
     },
   };
 });
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' } }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: () => true },
+  registerPlugin: () => ({ ask: mock.ask }),
+}));
 vi.mock('@capacitor-community/admob', () => ({
   AdMob: mock.api,
   AdmobConsentStatus: { REQUIRED: 'REQUIRED' },
-  RewardAdPluginEvents: { Rewarded: 'earned', Dismissed: 'close', FailedToShow: 'fail' },
-  InterstitialAdPluginEvents: { Dismissed: 'close', FailedToShow: 'fail' },
+  MaxAdContentRating: { General: 'General' },
+  RewardAdPluginEvents: { Showed: 'show', Rewarded: 'earned', Dismissed: 'close', FailedToShow: 'fail' },
+  InterstitialAdPluginEvents: { Showed: 'show', Dismissed: 'close', FailedToShow: 'fail' },
 }));
+const fire = (event: string): void => mock.listeners.get(event)?.();
 beforeEach(() => {
   vi.stubGlobal('window', globalThis);
   vi.clearAllMocks();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 it('gates initialization on the consent form and rechecks withdrawal', async () => {
@@ -68,9 +75,11 @@ it.each(['earned', 'close', 'fail', 'midgame'])(
     const state = vi.fn();
     const pending = showMobileAd(event === 'midgame' ? 'midgame' : 'rewarded', state);
     await vi.waitFor(() => expect(mock.listeners.has('close')).toBe(true));
-    if (event === 'earned') mock.listeners.get('earned')?.();
+    if (event === 'earned') fire('earned');
+    expect(state, 'nothing freezes before the ad is on screen').not.toHaveBeenCalled();
+    fire('show');
     expect(state.mock.calls).toEqual([[true]]);
-    mock.listeners.get(event === 'fail' ? 'fail' : 'close')?.();
+    fire(event === 'fail' ? 'fail' : 'close');
     const outcome = await pending;
     const expected = event === 'close' ? 'cancelled' : 'finished';
     expect(outcome).toBe(event === 'fail' ? 'error' : expected);
@@ -78,12 +87,106 @@ it.each(['earned', 'close', 'fail', 'midgame'])(
     expect(mock.listeners.size).toBe(0);
   },
 );
-it('separates a cancelled show from unavailable inventory and unknown failures', async () => {
+it('separates a cancelled show from an ad that could not be loaded and one that failed to show', async () => {
   await initMobileAds();
   mock.api.showRewardVideoAd.mockRejectedValueOnce({ code: 'REWARDED_AD_CANCELLED' });
   expect(await showMobileAd('rewarded', vi.fn())).toBe('cancelled');
-  mock.api.prepareRewardVideoAd.mockRejectedValueOnce({ message: 'No fill' });
-  expect(await showMobileAd('rewarded', vi.fn())).toBe('unavailable');
-  mock.api.prepareRewardVideoAd.mockRejectedValueOnce(Error('unknown'));
+  for (const error of [
+    { message: 'No fill' },
+    { message: 'Network error', code: '2' },
+    { message: 'The request was cancelled', code: '-999' },
+    Error('unknown'),
+  ]) {
+    mock.api.prepareRewardVideoAd.mockRejectedValueOnce(error);
+    expect(await showMobileAd('rewarded', vi.fn())).toBe('unavailable');
+  }
+  mock.api.showRewardVideoAd.mockRejectedValueOnce(Error('unknown'));
   expect(await showMobileAd('rewarded', vi.fn())).toBe('error');
+});
+it.each(['rewarded', 'midgame'] as const)(
+  'stops waiting after 10 seconds for a %s ad that will not load',
+  async (kind) => {
+    await initMobileAds();
+    vi.useFakeTimers();
+    const [state, done] = [vi.fn(), vi.fn()];
+    let load: () => void = () => undefined;
+    const slow = (): Promise<void> => new Promise((resolve) => (load = resolve));
+    mock.api.prepareRewardVideoAd.mockImplementationOnce(slow);
+    mock.api.prepareInterstitial.mockImplementationOnce(slow);
+    void showMobileAd(kind, state).then(done);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(done).toHaveBeenCalledWith('unavailable');
+    load();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(mock.api.showRewardVideoAd).not.toHaveBeenCalled();
+    expect(mock.api.showInterstitial, 'it must not cut into play later').not.toHaveBeenCalled();
+    expect(state).not.toHaveBeenCalled();
+    mock.api.prepareRewardVideoAd.mockReset();
+    mock.api.prepareInterstitial.mockReset();
+  },
+);
+it('keeps an interstitial that loaded too late and shows it at the next break', async () => {
+  await initMobileAds();
+  mock.listeners.clear();
+  const first = showMobileAd('midgame', vi.fn(), { stillGood: () => true });
+  await vi.waitFor(() => expect(mock.api.showInterstitial).toHaveBeenCalledOnce());
+  fire('close');
+  expect(await first).toBe('finished');
+  mock.api.prepareInterstitial.mockClear();
+  mock.api.showInterstitial.mockClear();
+  expect(await showMobileAd('midgame', vi.fn(), { stillGood: () => false }), 'the player is already playing').toBe(
+    'disabled',
+  );
+  expect(mock.api.showInterstitial).not.toHaveBeenCalled();
+  const next = showMobileAd('midgame', vi.fn(), { stillGood: () => true });
+  await vi.waitFor(() => expect(mock.api.showInterstitial).toHaveBeenCalledOnce());
+  fire('close');
+  expect(await next).toBe('finished');
+  expect(mock.api.prepareInterstitial, 'loaded once for both').toHaveBeenCalledOnce();
+});
+it('remembers the last ad when the app is closed and opened again', async () => {
+  const kept = new Map<string, string>();
+  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) };
+  vi.stubGlobal('localStorage', storage);
+  await initMobileAds();
+  vi.useFakeTimers();
+  const reward = showMobileAd('rewarded', vi.fn());
+  await vi.advanceTimersByTimeAsync(0);
+  fire('show');
+  await vi.advanceTimersByTimeAsync(30_000);
+  fire('close');
+  await reward;
+  await vi.advanceTimersByTimeAsync(149_000);
+  expect(await showMobileAd('midgame', vi.fn())).toBe('disabled');
+  await vi.advanceTimersByTimeAsync(1000);
+  const next = showMobileAd('midgame', vi.fn());
+  await vi.advanceTimersByTimeAsync(0);
+  fire('close');
+  expect(await next).toBe('finished');
+});
+it.each([
+  ['child', { tagForChildDirectedTreatment: true }, true],
+  ['teen', { tagForUnderAgeOfConsent: true }, true],
+  ['adult', {}, false],
+  ['unknown', {}, false],
+])('limits ads to the ones for everyone, and marks a %s as the law wants', async (group, mark, underAge) => {
+  vi.resetModules();
+  const fresh = await import('../../src/platform/mobile-ads');
+  mock.ask.mockResolvedValueOnce({ group });
+  await fresh.initMobileAds();
+  expect(mock.api.requestConsentInfo).toHaveBeenCalledWith({ tagForUnderAgeOfConsent: underAge });
+  expect(mock.api.initialize).toHaveBeenCalledWith({
+    initializeForTesting: true,
+    maxAdContentRating: 'General',
+    ...mark,
+  });
+  expect(fresh.adsReady()).toBe(true);
+});
+it('goes on as before when the phone gives no answer about the age', async () => {
+  vi.resetModules();
+  const fresh = await import('../../src/platform/mobile-ads');
+  mock.ask.mockRejectedValueOnce(Error('not available'));
+  await fresh.initMobileAds();
+  expect(mock.api.requestConsentInfo).toHaveBeenCalledWith({ tagForUnderAgeOfConsent: false });
+  expect(fresh.adsReady()).toBe(true);
 });

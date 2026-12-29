@@ -24,7 +24,21 @@ export type CgSdk = Readonly<{
     hasAdblock?: () => Promise<boolean>;
   }>;
   data?: Readonly<{ getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void }>;
+  /** This store also takes the boards in play. */
+  keepsBoards?: boolean;
   user?: Readonly<{ addAuthListener?: (cb: () => void) => void }>;
+}>;
+export type ClaudeSnap = Readonly<{
+  data: () => Readonly<Record<string, unknown>> | undefined;
+  metadata: Readonly<{ fromCache: boolean; hasPendingWrites: boolean }>;
+}>;
+export type ClaudeDoc = Readonly<{
+  set: (data: Readonly<Record<string, unknown>>) => Promise<void>;
+  onSnapshot: (next: (snap: ClaudeSnap) => void, error: (e: unknown) => void) => () => void;
+}>;
+type ClaudeParts = Readonly<{
+  db: Readonly<{ doc: (path: string) => ClaudeDoc }>;
+  user: Readonly<{ id: () => Promise<string | null> }>;
 }>;
 export type QaApi = Readonly<{
   state: () => GameState;
@@ -50,6 +64,8 @@ declare global {
   }
   interface Window {
     CrazyGames?: Readonly<{ SDK?: CgSdk }>;
+    /** What a claude.ai page offers. null: this view may not use that part. */
+    claude?: Readonly<{ use: <K extends keyof ClaudeParts>(part: K) => Promise<ClaudeParts[K] | null> }>;
     __QA__?: QaApi;
     __CG_QA__?: CgQaApi;
   }

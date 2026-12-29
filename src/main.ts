@@ -1,8 +1,10 @@
+import { askReward } from './ad-reward';
 import { initGame, isActivePlay, step } from './core/engine';
 import { isTilePlayable } from './core/layouts';
 import type { Action, BoosterId, FxEvent, GameState, ThemeId } from './core/types';
 import { loadSave, storeSave } from './platform/save';
 import * as sdk from './platform/sdk';
+import { pressBooster } from './press-booster';
 import { emitFx, emitTileSparkle, mountFxCanvas, preloadItems, tickFx } from './view/fx';
 import * as sfx from './view/sound';
 import { patchLiveHud, syncApp } from './view/ui';
@@ -10,7 +12,7 @@ import { patchLiveHud, syncApp } from './view/ui';
 const INSTANT_PLAY = import.meta.env.VITE_PORTAL === 'crazygames';
 const KEY_BOOSTER: Readonly<Record<string, BoosterId>> = { z: 'undo', m: 'magnet', s: 'shuffle' };
 
-let state: GameState = initGame(loadSave(sdk.readData), 104729, INSTANT_PLAY);
+let state: GameState = initGame(loadSave(sdk.readLocal), 104729, INSTANT_PLAY);
 let uiRoot: HTMLDivElement | null = null;
 let lastRender = '';
 let lastWaveSig = '';
@@ -93,6 +95,8 @@ function handleFx(fx: readonly FxEvent[]): void {
   }
 }
 
+// An ad that loads after the first tile waits for the next restart instead of cutting into play.
+const isFreshBoard = (): boolean => state.cleared + state.tray.length === 0;
 function dispatch(a: Action): void {
   const prevSave = state.save;
   const res = step(state, a);
@@ -100,56 +104,54 @@ function dispatch(a: Action): void {
   if (state.score < shownScore) shownScore = state.score;
   if (state.save !== prevSave) {
     sfx.setUserMuted(state.save.muted);
-    storeSave(sdk.writeData, state.save);
+    storeSave(sdk.writeLocal, state.save);
   }
   const active = isActivePlay(state);
   sfx.setAdMuted(state.adPlaying);
   sdk.setLive(active);
-  sfx.setBgmActive(active && !document.hidden);
+  sfx.setMusic(active && !document.hidden ? 'full' : 'off');
   if (res.fx.length > 0) handleFx(res.fx);
   if (res.ad === 'midgame') {
-    void sdk.requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }));
+    void sdk.requestAd('midgame', (playing) => dispatch({ type: 'ad', playing }), { stillGood: isFreshBoard });
   }
   paint();
 }
 
-async function runRewarded(onDone: () => void): Promise<void> {
-  const out = await sdk.requestAd('rewarded', (playing) => dispatch({ type: 'ad', playing }));
-  if (out === 'finished' || out === 'unavailable') onDone();
+function askRevive(): void {
+  const still = (): boolean => state.modal.kind === 'revive';
+  void askReward({ send: dispatch, prize: { type: 'revive' }, still, freeIfNone: true });
 }
-
 const asBooster = (v: string): BoosterId | null => (v === 'undo' || v === 'magnet' || v === 'shuffle' ? v : null);
-const asTheme = (v: string): ThemeId | null =>
-  v === 'velvet' || v === 'rose' || v === 'sapphire' || v === 'emerald' || v === 'champagne' || v === 'berry'
-    ? v
-    : null;
+const themes: readonly ThemeId[] = ['velvet', 'rose', 'sapphire', 'emerald', 'champagne', 'berry'];
 
-function triggerBooster(arg: string): void {
+function triggerBooster(arg: string, byKey = false): void {
   const id = asBooster(arg);
-  if (id === null) return;
-  if (state.charges[id] > 0) dispatch({ type: 'booster', id });
-  else if (sdk.canRewarded()) void runRewarded(() => dispatch({ type: 'booster', id, free: true }));
+  if (id === null || !isActivePlay(state)) return;
+  const works = (): boolean => step(state, { type: 'booster', id, free: true }).fx.length > 0;
+  const spend = (): void => dispatch({ type: 'booster', id });
+  pressBooster({ id, left: state.charges[id], works, byKey, spend, send: dispatch, freeIfNone: true });
 }
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {
   privacyOptions: () => void sdk.showPrivacyOptions().then(paint),
   play: () => dispatch({ type: 'play' }),
   booster: (el) => triggerBooster(el.dataset['arg'] ?? ''),
-  reviveAd: () => void runRewarded(() => dispatch({ type: 'revive' })),
+  reviveAd: () => askRevive(),
   reviveFree: () => dispatch({ type: 'revive' }),
   giveUp: () => dispatch({ type: 'giveUp' }),
   restart: () => dispatch({ type: 'restart' }),
   pause: () => dispatch({ type: 'openModal', kind: 'pause' }),
   resume: () => dispatch({ type: 'openModal', kind: 'none' }),
   selectTheme: (el) => {
-    const id = asTheme(el.dataset['arg'] ?? '');
-    if (id !== null) dispatch({ type: 'selectTheme', id });
+    const id = themes.find((theme) => theme === el.dataset['arg']);
+    if (id !== undefined) dispatch({ type: 'selectTheme', id });
   },
   mute: () => dispatch({ type: 'mute' }),
 };
 
 function onPointerDown(e: PointerEvent): void {
   sfx.unlockAudio();
+  sdk.tapDuringAd();
   if (!e.isPrimary || e.button !== 0) return;
   const el = e.target instanceof Element ? e.target.closest('[data-act="pick"]') : null;
   if (!(el instanceof HTMLElement)) return;
@@ -179,7 +181,7 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
   const b = KEY_BOOSTER[e.key.toLowerCase()];
-  if (b !== undefined && isActivePlay(state)) triggerBooster(b);
+  if (b !== undefined && !e.repeat) triggerBooster(b, true);
 }
 
 function startLoop(): void {
@@ -211,11 +213,13 @@ async function boot(): Promise<void> {
   uiRoot.className = 'ui-root';
   app.appendChild(uiRoot);
   mountFxCanvas(app);
-  preloadItems();
+  void preloadItems();
   sfx.preloadAudio();
   uiRoot.addEventListener('pointerdown', onPointerDown);
   uiRoot.addEventListener('click', onUiClick);
-  document.addEventListener('visibilitychange', () => sfx.setBgmActive(isActivePlay(state) && !document.hidden));
+  document.addEventListener('visibilitychange', () =>
+    sfx.setMusic(isActivePlay(state) && !document.hidden ? 'full' : 'off'),
+  );
   window.addEventListener('keydown', onKeyDown);
   sfx.setUserMuted(state.save.muted);
   sdk.setLive(isActivePlay(state));
@@ -229,13 +233,14 @@ async function boot(): Promise<void> {
 }
 
 const isCgEdition = (): boolean =>
-  import.meta.env.VITE_PORTAL === 'crazygames' ||
-  (import.meta.env.MODE === 'qa' && new URLSearchParams(window.location.search).get('cg') === '1');
+  import.meta.env.MODE !== 'qa' || new URLSearchParams(window.location.search).get('cg') === '1';
 
 async function startApp(): Promise<void> {
+  sfx.keepAudioAwake();
   if (isCgEdition()) {
-    await import('./styles-cg.css');
-    const mod = await import('./cg-app');
+    const [mod] = await Promise.all([import('./cg-app'), import('./styles-cg.css')]);
+    if (import.meta.env.VITE_PORTAL === 'mobile') await import('./phone.css');
+    if (import.meta.env.VITE_PORTAL === 'standalone') await import('./standalone');
     await mod.bootCgApp();
     return;
   }

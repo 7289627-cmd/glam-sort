@@ -158,3 +158,27 @@ it('undoes the last pick when grouped before a different item', () => {
   state = step(state, { type: 'booster', id: 'undo' }).state;
   expect(state.tray.map((t) => t.uid)).toEqual([1, other.uid]);
 });
+
+it('keeps full-screen ads at least 150 seconds apart, whatever the player restarts', () => {
+  const wait = (s: GameState, seconds: number): GameState => {
+    let next = s;
+    for (let i = 0; i < seconds * 10; i += 1) next = step(next, { type: 'tick', dt: 0.1 }).state;
+    return next;
+  };
+  const atStage2 = (s: GameState): GameState => ({ ...s, spec: { ...s.spec, wave: 2 } });
+  const restart = (s: GameState) => step(atStage2(s), { type: 'restart' });
+  const first = restart(initGame(defaultSave()));
+  expect(first.ad).toBe('midgame');
+  let s = wait(first.state, 8);
+  s = step(s, { type: 'ad', playing: true }).state;
+  s = wait(s, 30);
+  s = step(s, { type: 'ad', playing: false }).state;
+  for (let gone = 0; gone < 140; gone += 20) {
+    const early = restart(s);
+    expect(early.ad, `${gone} seconds after the ad`).toBeUndefined();
+    s = wait(early.state, 20);
+  }
+  s = wait(s, 9);
+  expect(restart(s).ad, '149 seconds').toBeUndefined();
+  expect(restart(wait(s, 1.1)).ad).toBe('midgame');
+});

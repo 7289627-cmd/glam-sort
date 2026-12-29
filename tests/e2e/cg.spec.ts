@@ -4,13 +4,15 @@ import type { Page } from '@playwright/test';
 
 fs.mkdirSync('qa-artifacts', { recursive: true });
 
+// Waits for the pictures instead of trusting a fixed pause: a missing one still fails, a busy PC doesn't.
 async function assertAllImagesLoaded(page: Page): Promise<void> {
-  const broken = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('img'))
-      .filter((im) => !im.hidden && (!im.complete || im.naturalWidth === 0))
-      .map((im) => im.src),
-  );
-  expect(broken, 'zero broken images').toEqual([]);
+  const broken = (): Promise<readonly string[]> =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('img'))
+        .filter((im) => !im.hidden && (!im.complete || im.naturalWidth === 0))
+        .map((im) => im.src),
+    );
+  await expect.poll(broken, { message: 'zero broken images', timeout: 8000 }).toEqual([]);
 }
 
 async function assertViewportFit(page: Page, w: number, h: number, label: string): Promise<void> {
@@ -66,7 +68,7 @@ async function verifyBoutiqueAndDaily(page: Page): Promise<void> {
   await page.screenshot({ path: 'qa-artifacts/cg-v3-1280-boutique.png' });
   const tierAfter = await page.evaluate(() => window.__CG_QA__?.state().save.boutique.chandelier ?? 0);
   expect(tierAfter, 'upgraded chandelier to tier 1').toBe(1);
-  await page.locator('[data-cg-tab="play"]').click();
+  await page.getByRole('button', { name: 'PLAY STAGE 2' }).click();
   await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 2');
   await expect(page.locator('.cg-tile').first()).toBeVisible();
   await page.locator('[data-act="switchTab"][data-arg="map"]').click();
@@ -204,21 +206,43 @@ test('Escape preserves revive and game over', async ({ page }) => {
   await expect(page.locator('[data-act="giveUp"]')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('[data-act="giveUp"]').click();
+  await expect(page.getByRole('button', { name: 'STAGE SELECT' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('[data-act="restart"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'STAGE SELECT' })).toBeVisible();
 });
 
-test('Tour 2 launches Stage 22 and SDK play follows loadingStop', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('glam_sort_cg_save_v9', JSON.stringify({ unlockedStage: 22 })));
+test('Tour 2 launches Stage 40 and SDK play follows loadingStop', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('glam_sort_cg_save_v9', JSON.stringify({ unlockedStage: 40 })));
   await page.goto('/?cg=1');
   await page.locator('[data-cg-tab="map"]').click();
-  const launch = page.getByRole('button', { name: 'TOUR 2 · CONTINUE STAGE 22' });
+  const launch = page.getByRole('button', { name: 'TOUR 2 · CONTINUE STAGE 40' });
   await expect(launch).toBeVisible();
   await page.screenshot({ path: 'qa-artifacts/cg-v3-tour-2.png' });
   await launch.click();
-  await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 22');
+  await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 40');
   await expect(page.locator('.cg-tile').first()).toBeVisible();
   const log = await page.evaluate(() => window.__CG_QA__?.sdkLog() ?? []);
   expect(log.indexOf('loadingStop')).toBeGreaterThanOrEqual(0);
   expect(log.indexOf('gameplayStart')).toBeGreaterThan(log.indexOf('loadingStop'));
+});
+
+test('header labels stay inside the bar and clear of the score', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('glam_sort_cg_save_v9', JSON.stringify({ stars: 123, bestScore: 123456 })),
+  );
+  for (const [width, height] of [
+    [1920, 1080],
+    [800, 450],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?cg=1');
+    await expect(page.locator('.cg-tile')).toHaveCount(27);
+    const edge = (sel: string, side: 'bottom' | 'left' | 'right'): Promise<number> =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((el, s) => el.getBoundingClientRect()[s], side);
+    expect(await edge('.cg-tab', 'bottom'), `tabs at ${width}`).toBeLessThanOrEqual(await edge('.cg-topbar', 'bottom'));
+    expect(await edge('.cg-fever-pill', 'right'), `score at ${width}`).toBeLessThan(await edge('.cg-stat', 'left'));
+  }
 });

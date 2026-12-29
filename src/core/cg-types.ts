@@ -7,6 +7,8 @@ export type CgTab = 'play' | 'map' | 'boutique';
 export type CgSave = {
   readonly bonus: Charges;
   readonly v: 9;
+  /** Names the portal save this copy belongs to; empty until the portal has answered once. */
+  readonly tag: string;
   readonly bestScore: number;
   readonly unlockedStage: number;
   readonly stageStars: Readonly<Record<string, number>>;
@@ -16,6 +18,8 @@ export type CgSave = {
   readonly dailyDoneDay: string;
   readonly dailyStreak: number;
   readonly theme: ThemeId;
+  readonly musicOff: boolean;
+  readonly effectsOff: boolean;
   readonly muted: boolean;
   readonly runs: number;
 };
@@ -27,6 +31,7 @@ export type CgModal =
       readonly kind: 'clear';
       readonly stage: number;
       readonly layoutName: string;
+      /** Everything won on this stage, the bonus for clearing it included. */
       readonly pts: number;
       readonly stars: number;
       readonly bonusStars: number;
@@ -44,13 +49,18 @@ export type CgState = {
   readonly mode: CgMode;
   readonly tab: CgTab;
   readonly pendingClear: boolean;
+  readonly parked: CgState | null; // the other mode's board, waiting where it was left
   readonly today: string;
   readonly dayKey: string;
   readonly spec: WaveSpec;
   readonly tiles: readonly Tile[];
   readonly tray: readonly TrayItem[];
   readonly charges: Charges;
+  /** Boosters won by playing. A lost stage gives them back, the ones already used too. */
+  readonly won: Charges;
   readonly score: number;
+  /** The score this stage began with. */
+  readonly stageFrom: number;
   readonly runBestStart: number;
   readonly beatBestThisRun: boolean;
   readonly tierIndex: number;
@@ -82,7 +92,9 @@ export type CgAction =
   | { readonly type: 'restart' }
   | { readonly type: 'openModal'; readonly kind: 'none' | 'pause' }
   | { readonly type: 'selectTheme'; readonly id: ThemeId }
+  | { readonly type: 'audio'; readonly channel: 'musicOff' | 'effectsOff' }
   | { readonly type: 'mute' }
+  | { readonly type: 'adoptSave'; readonly save: CgSave }
   | { readonly type: 'ad'; readonly playing: boolean };
 
 export type CgStepResult = {

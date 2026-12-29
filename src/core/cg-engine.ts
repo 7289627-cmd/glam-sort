@@ -2,7 +2,8 @@ import { findTriple, insertGrouped, returnItemToBoard } from './boosters';
 import { ensureCgPlayable, revealCgMystery, runCgBooster, shatterCgIce } from './cg-boosters';
 import { BOUTIQUE_STATIONS, cgThemeUnlocked, nextUpgradeCost, nextUpgradeReward } from './cg-boutique';
 import type { StationId } from './cg-boutique';
-import { buildClearSave, cgWaveSpec, loadCgBoard, makeFailModal } from './cg-stage';
+import { adoptSave } from './cg-join';
+import { again, buildClearSave, cgWaveSpec, loadCgBoard, lostModal, makeFailModal, winBooster } from './cg-stage';
 import type { CgAction, CgFxEvent, CgSave, CgState, CgStepResult } from './cg-types';
 import { COMBO_WINDOW, TRAY_MAX } from './engine';
 import { isTilePlayable } from './layouts';
@@ -11,10 +12,13 @@ import type { BoosterId, ItemKind, Tile } from './types';
 
 export { cgWaveSpec };
 
-import { handleNextStage, switchTab, togglePause } from './cg-navigation';
+import { handleNextStage, startDaily, startStage, switchTab, togglePause } from './cg-navigation';
 const stay = (state: CgState, fx: readonly CgFxEvent[] = []): CgStepResult => ({ state, fx });
 
-export const initCgGame = (save: CgSave, dayKey: string, runSeed = 104729): CgState =>
+/** The board every new player starts on. A beginner loses it less than 1 time in 100; the next three get harder slowly. */
+const FIRST_SEED = 5146885;
+const seedFor = (save: CgSave): number => (save.unlockedStage === 1 ? FIRST_SEED : 104729);
+export const initCgGame = (save: CgSave, dayKey: string, runSeed = seedFor(save)): CgState =>
   loadCgBoard(save, { stage: save.unlockedStage, mode: 'journey', dayKey, seed: runSeed });
 
 export const isCgActivePlay = (s: CgState): boolean => s.tab === 'play' && s.modal.kind === 'none' && !s.adPlaying;
@@ -22,15 +26,15 @@ export const isCgActivePlay = (s: CgState): boolean => s.tab === 'play' && s.mod
 function applyScoreRewards(s: CgState, score: number, fx: CgFxEvent[]): CgState {
   const newBest = !s.beatBestThisRun && s.runBestStart > 0 && score > s.runBestStart;
   if (newBest) fx.push({ kind: 'newBest' });
-  const nextTier = tierIndexForScore(score);
-  let charges = s.charges;
+  const nextTier = Math.max(s.tierIndex, tierIndexForScore(score));
+  let paid = s;
   for (let i = s.tierIndex; i < nextTier; i += 1) {
     const t = tierAt(i);
-    charges = { ...charges, [t.reward]: charges[t.reward] + 1 };
+    paid = winBooster(paid, t.reward);
     fx.push({ kind: 'milestone', tier: t.name, booster: t.reward });
   }
   const save: CgSave = { ...s.save, bestScore: Math.max(s.save.bestScore, score) };
-  return { ...s, save, charges, score, tierIndex: nextTier, beatBestThisRun: s.beatBestThisRun || newBest };
+  return { ...paid, save, score, tierIndex: nextTier, beatBestThisRun: s.beatBestThisRun || newBest };
 }
 
 function clearStars(s: CgState): number {
@@ -38,12 +42,19 @@ function clearStars(s: CgState): number {
   return s.revivesLeft > 0 ? 2 : 1;
 }
 
+/** A daily pays once. An older one that is finished after a newer one was already paid pays nothing, but a date from
+ * a clock that ran ahead does not count against today. */
+function paysDaily(s: CgState): boolean {
+  const done = s.save.dailyDoneDay;
+  return s.mode === 'daily' && done !== s.dayKey && (done < s.dayKey || s.dayKey === s.today);
+}
+
 function handleStageClear(s: CgState, fx: CgFxEvent[]): CgStepResult {
-  const pts = 300 + s.spec.wave * 90;
   const stars = clearStars(s);
-  const scored = applyScoreRewards(s, s.score + pts, fx);
+  const scored = applyScoreRewards(s, s.score + 300 + s.spec.wave * 90, fx);
+  const pts = scored.score - s.stageFrom;
   const isDaily = s.mode === 'daily';
-  const bonusStars = isDaily && scored.save.dailyDoneDay !== s.dayKey ? 5 : 0;
+  const bonusStars = paysDaily(scored) ? 5 : 0;
   const save = buildClearSave(scored, stars, bonusStars);
   const charges = bonusStars > 0 ? { ...scored.charges, magnet: scored.charges.magnet + 1 } : scored.charges;
   fx.push({ kind: 'waveClear', wave: s.spec.wave, pts, stars: stars + bonusStars });
@@ -177,58 +188,23 @@ const CG_HANDLERS: Readonly<Record<CgAction['type'], (s: CgState, a: CgAction) =
   pick: (s, a) => (a.type === 'pick' ? handlePick(s, a.tileUid) : stay(s)),
   booster: (s, a) => (a.type === 'booster' ? handleBooster(s, a.id, a.free === true) : stay(s)),
   nextStage: (s) => handleNextStage(s),
-  startStage: (s, a) =>
-    a.type === 'startStage'
-      ? stay({
-          ...loadCgBoard(s.save, {
-            stage: Math.max(1, Math.min(s.save.unlockedStage, a.stage)),
-            mode: 'journey',
-            dayKey: s.today,
-            seed: (s.seed + 3571) >>> 0,
-          }),
-          charges: s.charges,
-          adCooldown: s.adCooldown,
-        })
-      : stay(s),
+  startStage: (s, a) => (a.type === 'startStage' ? startStage(s, a.stage) : stay(s)),
   refreshDay: (s, a) => (a.type === 'refreshDay' ? stay({ ...s, today: a.dayKey }) : stay(s)),
-  startDaily: (s, a) =>
-    stay({
-      ...loadCgBoard(s.save, {
-        stage: 1,
-        mode: 'daily',
-        dayKey: a.type === 'startDaily' ? (a.dayKey ?? s.today) : s.today,
-        seed: s.seed,
-      }),
-      charges: s.charges,
-      adCooldown: s.adCooldown,
-    }),
+  startDaily: (s, a) => (a.type === 'startDaily' ? startDaily(s, a.dayKey ?? s.today) : stay(s)),
   switchTab: (s, a) => (a.type === 'switchTab' ? switchTab(s, a.tab) : stay(s)),
   upgradeStation: (s, a) => (a.type === 'upgradeStation' ? handleUpgrade(s, a.id) : stay(s)),
   revive: (s) => handleRevive(s),
-  giveUp: (s) =>
-    stay({
-      ...s,
-      modal: {
-        kind: 'gameover',
-        isNewBest: s.score > s.runBestStart && s.score > 0,
-        toBest: Math.max(0, s.runBestStart - s.score),
-      },
-    }),
-  restart: (s) =>
-    stay({
-      ...loadCgBoard(
-        { ...s.save, runs: s.save.runs + 1 },
-        { stage: s.spec.wave, mode: s.mode, dayKey: s.dayKey, seed: (s.seed + 7919) >>> 0 },
-      ),
-      today: s.today,
-      adCooldown: s.adCooldown,
-    }),
+  giveUp: (s) => stay({ ...s, modal: lostModal(s) }),
+  restart: (s) => stay(again(s)),
   openModal: (s, a) => (a.type === 'openModal' ? togglePause(s, a.kind) : stay(s)),
   selectTheme: (s, a) =>
     a.type === 'selectTheme' && cgThemeUnlocked(s.save.boutique, a.id)
       ? stay({ ...s, save: { ...s.save, theme: a.id } })
       : stay(s),
+  audio: (s, a) =>
+    a.type === 'audio' ? stay({ ...s, save: { ...s.save, [a.channel]: !s.save[a.channel] } }) : stay(s),
   mute: (s) => stay({ ...s, save: { ...s.save, muted: !s.save.muted } }),
+  adoptSave: (s, a) => (a.type === 'adoptSave' ? stay(adoptSave(s, a.save)) : stay(s)),
   ad: (s, a) => (a.type === 'ad' ? stay({ ...s, adPlaying: a.playing }) : stay(s)),
 };
 

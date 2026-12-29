@@ -2,7 +2,17 @@ type Glint = { x: number; y: number; t: number; dur: number; sz: number; col: st
 type Petal = { x: number; y: number; vx: number; vy: number; sz: number; rot: number; vr: number; ph: number };
 
 type Ring = { x: number; y: number; r: number; maxR: number; life: number; max: number; col: string };
-type Banner = { text: string; sub: string; x: number; y: number; t: number; dur: number; col: string; big: boolean };
+type Banner = {
+  text: string;
+  sub: string;
+  x: number;
+  y: number;
+  t: number;
+  dur: number;
+  col: string;
+  big: boolean;
+  priority?: number;
+};
 
 let glintTimer = 0;
 let glints: Glint[] = [];
@@ -14,12 +24,20 @@ export function addRing(x: number, y: number, maxR: number, col: string): void {
   rings.push({ x, y, r: 14, maxR, life: 0.38, max: 0.38, col });
 }
 
-export function setBanner(b: Banner, replace = true): void {
-  banners = replace ? [b] : [...banners, b];
+export function setBanner(b: Banner): void {
+  const level = b.priority ?? 0;
+  if (level === 0) {
+    banners = [...banners.filter((other) => (other.priority ?? 0) > 0), b];
+    return;
+  }
+  if (banners.some((other) => (other.priority ?? 0) > level)) return;
+  banners = [...banners.filter((other) => other.priority === undefined), b];
 }
 
 export function clearBanners(): void {
   banners = [];
+  rings = [];
+  glints = [];
 }
 
 export function drawBanners(c: CanvasRenderingContext2D, dt: number): void {
@@ -30,15 +48,20 @@ export function drawBanners(c: CanvasRenderingContext2D, dt: number): void {
     const pop = u < 0.16 ? 0.5 + (u / 0.16) * 0.68 : 1.18 - Math.min(0.18, (u - 0.16) * 0.9);
     c.save();
     c.globalAlpha = u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1;
-    c.translate(b.x, b.y - u * 54);
-    c.scale(pop, pop);
-    c.font = `900 ${b.big ? 30 : 22}px system-ui, -apple-system, sans-serif`;
+
+    c.font = `900 ${b.big ? 30 : 22}px "Nunito", "Fredoka", "Segoe UI", sans-serif`;
+    const width = window.innerWidth;
+    const scale = Math.min(pop, (width - 20) / Math.max(170, c.measureText(b.text).width + 14));
+    const margin = Math.min(width / 2, Math.max(95, c.measureText(b.text).width / 2 + 8) * scale);
+    c.translate(Math.min(width - margin, Math.max(margin, b.x)), Math.max(38, b.y - u * 54));
+    c.scale(scale, scale);
+    c.lineJoin = 'round';
     c.lineWidth = 7;
     c.strokeStyle = '#3b1048';
     c.strokeText(b.text, 0, 0);
     c.fillStyle = '#fff';
     c.fillText(b.text, 0, -2);
-    c.font = '900 18px system-ui, -apple-system, sans-serif';
+    c.font = '900 18px "Nunito", "Fredoka", "Segoe UI", sans-serif';
     c.lineWidth = 5;
     c.strokeText(b.sub, 0, 22);
     c.fillStyle = b.col;
@@ -54,7 +77,7 @@ export function drawRings(c: CanvasRenderingContext2D, dt: number): void {
     const u = 1 - g.life / g.max;
     c.globalAlpha = (1 - u) * 0.85;
     c.strokeStyle = g.col;
-    c.lineWidth = 8 * (1 - u) + 1;
+    c.lineWidth = 4 * (1 - u) + 1;
     c.beginPath();
     c.arc(g.x, g.y, g.r + (g.maxR - g.r) * u, 0, Math.PI * 2);
     c.stroke();
@@ -63,7 +86,8 @@ export function drawRings(c: CanvasRenderingContext2D, dt: number): void {
 }
 
 export function seedPetals(vw: number, vh: number): void {
-  if (petals.length > 0 || vw <= 0) return;
+  petals.length = 0;
+  if (vw <= 0) return;
   for (let i = 0; i < 16; i += 1) {
     petals.push({
       x: (i / 16) * vw,
@@ -83,7 +107,9 @@ export function addTrailGlint(x: number, y: number): void {
 }
 
 function spawnShelfGlint(): void {
-  const btns = document.querySelectorAll('.item-btn img, .tray-slot.filled img');
+  const btns = document.querySelectorAll(
+    '.item-btn img, .tray-slot.filled img, .cg-collector img, .cg-tile.playable:not(.iced) img:not([hidden])',
+  );
   if (btns.length === 0) return;
   const pick = btns[Math.floor(Math.random() * btns.length)];
   if (!pick) return;
@@ -106,13 +132,19 @@ export function drawPetals(c: CanvasRenderingContext2D, dt: number, vw: number, 
     p.y -= p.vy * 0.55 * dt;
     if (p.y < -20) [p.x, p.y] = [Math.random() * vw, vh + 16];
     if (p.x > vw + 20) p.x = -16;
-    const pulse = 0.22 + 0.34 * (0.5 + 0.5 * Math.sin(p.ph * 1.4));
-    const r = p.sz * 0.9;
+    const pulse = 0.05 + 0.19 * (0.5 + 0.5 * Math.sin(p.ph * 1.4));
+    const r = p.sz * 0.48;
     c.save();
     c.globalAlpha = pulse;
     c.fillStyle = p.sz > 8 ? '#ffe8a8' : '#fff8e2';
     c.beginPath();
-    c.arc(p.x, p.y, r, 0, Math.PI * 2);
+    c.translate(p.x, p.y);
+    c.rotate(p.rot + p.ph * p.vr);
+    c.moveTo(0, -r);
+    c.quadraticCurveTo(r * 0.25, -r * 0.2, r, 0);
+    c.quadraticCurveTo(r * 0.25, r * 0.2, 0, r);
+    c.quadraticCurveTo(-r * 0.25, r * 0.2, -r, 0);
+    c.quadraticCurveTo(-r * 0.25, -r * 0.2, 0, -r);
     c.fill();
     c.restore();
   }

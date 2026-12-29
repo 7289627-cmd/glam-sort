@@ -5,6 +5,12 @@ const svg = (cls: string, body: string): string =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" aria-hidden="true">${body}</svg>`;
 
 export const ICON = {
+  hand: `<svg viewBox="0 0 64 72" aria-hidden="true" stroke="#661e44" stroke-width="3" stroke-linejoin="round">
+  <path d="M7 18 2 15m14-6-2-7m12 10 5-6" stroke="#ffeb89" stroke-linecap="round"/>
+  <path d="M31 62C20 56 16 47 8 42c-6-6 2-12 9-8l7 4-11-22c-3-8 7-11 11-4l8 15c1-6 8-7 11-2 2-4 9-4 11 1 9-1 10 13 6 22l-2 6Z" fill="#fffaf2"/>
+  <path d="M30 58q24-3 30-18l-3 13-24 9Z" stroke="none" fill="#f0bca7"/>
+  <rect x="28" y="58" width="33" height="11" rx="5" transform="rotate(-18 28 58)" fill="#ff4585"/>
+  <circle cx="53" cy="56" r="3" fill="#ffe272" stroke="none"/></svg>`,
   crown: svg(
     'v-ic crown',
     '<path d="M2.8 17.6h18.4l1.1-9.8-5.1 3.8L12 5.4l-5.2 6.2-5.1-3.8 1.1 9.8z" fill="#ffd94a"/><path d="M3.8 18.6h16.4a1.3 1.3 0 010 2.6H3.8a1.3 1.3 0 010-2.6z" fill="#f5a600"/><circle cx="12" cy="4.4" r="1.4" fill="#fff4b8"/><circle cx="2.5" cy="7.2" r="1.2" fill="#fff4b8"/><circle cx="21.5" cy="7.2" r="1.2" fill="#fff4b8"/>',
