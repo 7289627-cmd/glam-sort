@@ -46,7 +46,7 @@ const APP_MUST_HAVE = [
   'https://7289627-cmd.github.io/glam-sort/privacy-policy.html',
   'https://7289627-cmd.github.io/glam-sort/support.html',
   'maxAdContentRating',
-  'tagForChildDirectedTreatment',
+  'tagForUnderAgeOfConsent',
   'AgeCheck',
 ];
 function verifyApp(js, files) {

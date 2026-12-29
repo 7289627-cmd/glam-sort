@@ -173,7 +173,7 @@ jobs:
             # 4. Archive App target with Apple Distribution cert (also signs embedded XCFrameworks like UserMessagingPlatform)
             xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
               -destination 'generic/platform=iOS' \
-              CURRENT_PROJECT_VERSION="$BUILD_NUM" MARKETING_VERSION="$IOS_VERSION" GLAM_ENTITLEMENTS="$GLAM_ENTITLEMENTS" \
+              CURRENT_PROJECT_VERSION="$BUILD_NUM" MARKETING_VERSION="$IOS_VERSION" GLAM_ENTITLEMENTS="$GLAM_ENTITLEMENTS" GLAM_PROFILE="$PROFILE_NAME" \
               -archivePath build/GlamSort.xcarchive archive
 
             # 5. Export signed .ipa & upload directly to App Store Connect
