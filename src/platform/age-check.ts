@@ -1,6 +1,9 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-/** 'unknown' is everybody the phone says nothing about: no such law there, an older phone, a "no", or Android. */
+/**
+ * 'unknown' is everybody the phone says nothing about: no such law there, an older phone, or Android. Where the law does
+ * apply and the player keeps the age to themselves, the phone part answers 'teen', the careful choice.
+ */
 export type AgeGroup = 'child' | 'teen' | 'adult' | 'unknown';
 
 const AgeCheck = registerPlugin<Readonly<{ ask: () => Promise<Readonly<{ group: AgeGroup }>> }>>('AgeCheck');

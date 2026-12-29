@@ -1,7 +1,7 @@
 /* What the App Store, Google and the law ask of the apps. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { calls, count, openPhone } from './phone-bridge';
+import { calls, count, fillTray, openPhone } from './phone-bridge';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -9,19 +9,32 @@ const adsReady = (page: Page): Promise<void> => expect.poll(() => count(page, 'i
 const adRules = (page: Page): Promise<unknown> =>
   page.evaluate(() => window.__BRIDGE__?.calls.find((c) => c.method === 'initialize')?.options);
 
-for (const [age, mark] of [
-  ['child', { tagForChildDirectedTreatment: true }],
-  ['teen', { tagForUnderAgeOfConsent: true }],
-] as const) {
-  test(`A ${age}: no tracking question, and ads only with the rules for that age`, async ({ page }) => {
-    await openPhone(page, { age, consent: 'fine' });
-    await adsReady(page);
-    expect(await calls(page)).toEqual(['ask', 'requestConsentInfo', 'initialize']);
-    expect(await adRules(page)).toEqual({ initializeForTesting: true, maxAdContentRating: 'General', ...mark });
-    const kept = await page.evaluate(() => JSON.stringify(window.localStorage));
-    expect(kept, 'the answer is not saved').not.toMatch(/child|teen|"age/i);
+const keepsNoAge = async (page: Page): Promise<void> => {
+  const kept = await page.evaluate(() => JSON.stringify(window.localStorage));
+  expect(kept, 'the answer is not saved').not.toMatch(/child|teen|"age/i);
+};
+
+test('A child: no ads, no questions about them, and going on is free', async ({ page }) => {
+  await openPhone(page, { age: 'child', consent: 'fine' });
+  await expect.poll(() => calls(page)).toEqual(['ask']);
+  await fillTray(page);
+  await expect(page.locator('[data-act="reviveFree"]')).toBeVisible();
+  expect(await calls(page)).toEqual(['ask']);
+  await expect(page.locator('html')).not.toHaveAttribute('data-privacy', 'options');
+  await keepsNoAge(page);
+});
+
+test('A teen: no tracking question, and ads only with the rules for that age', async ({ page }) => {
+  await openPhone(page, { age: 'teen', consent: 'fine' });
+  await adsReady(page);
+  expect(await calls(page)).toEqual(['ask', 'requestConsentInfo', 'initialize']);
+  expect(await adRules(page)).toEqual({
+    initializeForTesting: true,
+    maxAdContentRating: 'General',
+    tagForUnderAgeOfConsent: true,
   });
-}
+  await keepsNoAge(page);
+});
 
 for (const age of ['adult', 'unknown', 'broken'] as const) {
   test(`Age ${age}: the same questions as before, and only ads made for everyone`, async ({ page }) => {

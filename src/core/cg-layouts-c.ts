@@ -172,7 +172,7 @@ export const CG_LAYOUTS_PART_C: readonly LayoutDef[] = [
   // 21 + 14 + 16 + 6 = 57 tiles (19 triples)
   picture(
     'coupe',
-    'CHAMPAGNE TOAST',
+    'SUNDAE SURPRISE',
     [11, 6, 2],
     '0:1-13 2:3-11 4:5-9 6:7 8:3-11',
     '1:2-12 3:4-10 5:7 7:7 8:4,10',

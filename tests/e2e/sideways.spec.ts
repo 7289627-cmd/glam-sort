@@ -69,6 +69,8 @@ for (const [width, height] of [
     await page.evaluate((text) => localStorage.setItem('glam_sort_cg_save_v9', text), JSON.stringify(save));
     await page.reload();
     await expect(page.locator('.cg-tile').first()).toBeVisible();
+    // Before the font has arrived the names are a few pixels wider.
+    await page.evaluate(() => document.fonts.ready.then(() => true));
     for (let stage = 1; stage <= 18; stage += 1) {
       await page.evaluate((n) => window.__CG_QA__?.dispatch({ type: 'startStage', stage: n }), stage);
       const gaps = await page.evaluate(() => {

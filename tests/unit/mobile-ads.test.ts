@@ -144,6 +144,18 @@ it('keeps an interstitial that loaded too late and shows it at the next break', 
   expect(await next).toBe('finished');
   expect(mock.api.prepareInterstitial, 'loaded once for both').toHaveBeenCalledOnce();
 });
+it('throws away a loaded ad when the player opens Privacy Options', async () => {
+  await initMobileAds();
+  mock.listeners.clear();
+  expect(await showMobileAd('midgame', vi.fn(), { stillGood: () => false })).toBe('disabled');
+  expect(mock.api.prepareInterstitial).toHaveBeenCalledOnce();
+  await showPrivacyOptions();
+  const next = showMobileAd('midgame', vi.fn(), { stillGood: () => true });
+  await vi.waitFor(() => expect(mock.api.showInterstitial).toHaveBeenCalledOnce());
+  fire('close');
+  expect(await next).toBe('finished');
+  expect(mock.api.prepareInterstitial, 'a new one under the new answer').toHaveBeenCalledTimes(2);
+});
 it('remembers the last ad when the app is closed and opened again', async () => {
   const kept = new Map<string, string>();
   const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) };
@@ -165,7 +177,6 @@ it('remembers the last ad when the app is closed and opened again', async () => 
   expect(await next).toBe('finished');
 });
 it.each([
-  ['child', { tagForChildDirectedTreatment: true }, true],
   ['teen', { tagForUnderAgeOfConsent: true }, true],
   ['adult', {}, false],
   ['unknown', {}, false],
@@ -181,6 +192,18 @@ it.each([
     ...mark,
   });
   expect(fresh.adsReady()).toBe(true);
+});
+it('shows a child under 13 no ads, and asks nothing about them', async () => {
+  vi.resetModules();
+  const fresh = await import('../../src/platform/mobile-ads');
+  mock.ask.mockResolvedValueOnce({ group: 'child' });
+  await fresh.initMobileAds();
+  expect(fresh.adsReady()).toBe(false);
+  expect(fresh.hasPrivacyOptions()).toBe(false);
+  expect(await fresh.showMobileAd('rewarded', vi.fn())).toBe('disabled');
+  expect(mock.api.requestConsentInfo).not.toHaveBeenCalled();
+  expect(mock.api.initialize).not.toHaveBeenCalled();
+  expect(mock.api.prepareRewardVideoAd).not.toHaveBeenCalled();
 });
 it('goes on as before when the phone gives no answer about the age', async () => {
   vi.resetModules();

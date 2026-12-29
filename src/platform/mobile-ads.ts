@@ -58,18 +58,18 @@ async function requestIosTracking(): Promise<void> {
 }
 
 let age: AgeGroup = 'unknown';
-const underAge = (): boolean => age === 'child' || age === 'teen';
 
-/** The game is rated 4+, so everybody gets only ads made for everyone. Google takes one of the two age marks, not both. */
+/** The game is rated 4+, so everybody gets only ads made for everyone. A child under 13 never gets here: no ads at all. */
 function adRules(): AdMobInitializationOptions {
   const rules = {
     initializeForTesting: import.meta.env.VITE_ADMOB_TESTING !== '0',
     maxAdContentRating: MaxAdContentRating.General,
   };
-  if (age === 'child') return { ...rules, tagForChildDirectedTreatment: true };
   return age === 'teen' ? { ...rules, tagForUnderAgeOfConsent: true } : rules;
 }
 
+/** Loaded but not shown, because it came too late for that break. The next break uses it. */
+let spareInterstitial = false;
 let privacyRequired = false;
 let initialized = false;
 let busy = false;
@@ -78,7 +78,7 @@ export const adsReady = (): boolean => ready;
 
 const requiresOptions = (status: string): boolean => status === 'REQUIRED';
 async function checkConsent(options: boolean): Promise<boolean> {
-  let info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: underAge() });
+  let info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: age === 'teen' });
   privacyRequired = requiresOptions(info.privacyOptionsRequirementStatus);
   if (!options && info.isConsentFormAvailable === true && info.status === AdmobConsentStatus.REQUIRED) {
     info = await AdMob.showConsentForm();
@@ -87,16 +87,22 @@ async function checkConsent(options: boolean): Promise<boolean> {
 
   return info.canRequestAds;
 }
+async function changeChoice(): Promise<void> {
+  // An ad loaded under the old answer must not be shown under the new one.
+  spareInterstitial = false;
+  await AdMob.showPrivacyOptionsForm();
+}
+async function firstQuestions(): Promise<void> {
+  age = await askAgeGroup();
+  if (age !== 'child' && age !== 'teen') await requestIosTracking();
+}
 async function consentFlow(options: boolean): Promise<void> {
   if (!Capacitor.isNativePlatform() || busy) return;
   busy = true;
   ready = false;
   try {
-    if (options) await AdMob.showPrivacyOptionsForm();
-    else {
-      age = await askAgeGroup();
-      if (!underAge()) await requestIosTracking();
-    }
+    await (options ? changeChoice() : firstQuestions());
+    if (age === 'child') return;
     const allowed = await checkConsent(options);
     if (!allowed) return;
     if (!initialized) await AdMob.initialize(adRules());
@@ -163,8 +169,6 @@ async function presentReward(options: AdOptions, session: Session): Promise<void
   if (isOpen(session)) await AdMob.showRewardVideoAd();
 }
 
-/** Loaded but not shown, because it came too late for that break. The next break uses it. */
-let spareInterstitial = false;
 async function presentInterstitial(options: AdOptions, session: Session): Promise<void> {
   const { started, end } = session.call;
   if (!spareInterstitial) await AdMob.prepareInterstitial(options);

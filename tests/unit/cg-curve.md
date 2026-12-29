@@ -41,5 +41,5 @@ before a single match. "First 24" is how many of the first 24 tries each of them
 |    32 | CAFÉ CRÈME          |    60 |    14 |  14 |      0 |     82.0 |    20.8 |    2.7 |        0 | 20 4 0   |
 |    33 | CHÂTEAU ROYAL       |    60 |    13 |  12 |      0 |     81.8 |    23.8 |    3.8 |        0 | 20 3 1   |
 |    34 | MASKED BALL         |    57 |    18 |  10 |      6 |     74.3 |    15.1 |    2.1 |        0 | 17 3 3   |
-|    35 | CHAMPAGNE TOAST     |    57 |    11 |   6 |      1 |     77.5 |    22.7 |    1.8 |        0 | 16 1 0   |
+|    35 | SUNDAE SURPRISE     |    57 |    11 |   6 |      1 |     77.5 |    22.7 |    1.8 |        0 | 16 1 0   |
 |    36 | MIDNIGHT IN PARIS   |    72 |    18 |  12 |      4 |     87.9 |    29.5 |    3.9 |        0 | 20 10 1  |

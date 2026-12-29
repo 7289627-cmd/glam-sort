@@ -35,7 +35,7 @@ export const BOUTIQUE_STATIONS: readonly BoutiqueStation[] = [
     xPct: 18,
     yPct: 54,
     theme: 'rose',
-    tiers: ['Café Counter', 'Parisian Patisserie', 'Champagne Bar'],
+    tiers: ['Café Counter', 'Parisian Patisserie', 'Chocolate Salon'],
     costs: [1, 4, 9],
     rewards: ['undo', 'magnet', 'shuffle'],
   },

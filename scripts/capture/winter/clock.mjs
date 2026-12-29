@@ -10,6 +10,8 @@ export function installClock() {
   let seed = 20261224;
 
   g.performance.now = () => now;
+  // The game tells a slip of the finger from two taps by the time an event carries, so events follow this clock too.
+  Object.defineProperty(g.Event.prototype, 'timeStamp', { get: () => now });
   const nextFrame = g.requestAnimationFrame.bind(g);
   g.requestAnimationFrame = (run) => nextFrame(() => run(now));
   g.setTimeout = (run, ms = 0, ...args) => {
