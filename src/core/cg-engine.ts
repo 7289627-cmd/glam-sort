@@ -118,7 +118,7 @@ function handlePick(s: CgState, tileUid: number): CgStepResult {
     item: tile.kind,
     fromUid: tile.uid,
     toSlot,
-    pair: tray.filter((t) => t.kind === tile.kind).length === 2,
+    nth: tray.filter((t) => t.kind === tile.kind).length,
   });
   const remaining = revealCgMystery(
     s.tiles.filter((t) => t.uid !== tileUid),

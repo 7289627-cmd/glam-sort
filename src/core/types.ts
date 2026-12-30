@@ -77,7 +77,8 @@ export type FxEvent =
       readonly item: ItemKind;
       readonly fromUid: number;
       readonly toSlot: number;
-      readonly pair: boolean;
+      /** The first, second or third of its kind in the tray. */
+      readonly nth: number;
     }
   | { readonly kind: 'mysteryReveal'; readonly tileUids: readonly number[] }
   | { readonly kind: 'iceShatter'; readonly tileUids: readonly number[] }

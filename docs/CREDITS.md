@@ -18,7 +18,8 @@ Written Dec 24, 2026 from the project's saved history. "Not recorded" means we c
 
 ## Sound
 - **Music** (`bgm` for the year, `bgm-winter` for the winter version), `buy` and `shuffle`: AI-generated for this game with the sound tool in ChatGPT, Dec 30, 2026.
-- **Effects** (`tap`, `pop`, `sparkle`, `undo`, `click`, `warn`, `win`, `fail`) and the **voice** (`vo-…`): AI-generated for this game with ElevenLabs, Dec 30, 2026. The voice is a made-up one, designed from a written description. It is nobody's real voice. Each line plays under its own word. With Reduce Motion on, the game draws no big words, and the voice still speaks.
+- **Taps** (`tap`, `click`, `warn`): made by our own script `art-src/sound/make-taps.py`, Dec 30, 2026. The touch at the start of `tap` and `click` is cut from a sound generated for this game with ElevenLabs, the rest is calculated.
+- **Effects** (`pop`, `sparkle`, `undo`, `win`, `fail`) and the **voice** (`vo-…`): AI-generated for this game with ElevenLabs, Dec 30, 2026. The voice is a made-up one, designed from a written description. It is nobody's real voice. Each line plays under its own word. With Reduce Motion on, the game draws no big words, and the voice still speaks.
 - The takes that were chosen and the script that makes the game's files from them are in `art-src/sound/` (`make-sounds.py`). It also holds the four voices that were not chosen.
 - **Ice** (`ice-1`, `ice-2`): recordings of a small glass pane breaking, `bfh1_glass_breaking_02` and `_05`, from "75 CC0 breaking / falling / hit sfx" by rubberduck (opengameart.org), CC0 1.0.
 - **Magnet** (`magnet`): `Classic Swish 1` from "Micro Pack - Organic Wooshes" (opengameart.org), CC0 1.0. The recordings used for the ice and the Magnet and our script are in `art-src/sound/`.

@@ -154,8 +154,8 @@ function handlePick(s: GameState, tileUid: number): StepResult {
   const fx: FxEvent[] = [];
   const trayItem = { uid: tile.uid, kind: tile.kind, originX: tile.x, originY: tile.y, originZ: tile.z };
   const [tray, toSlot] = insertGrouped(s.tray, trayItem);
-  const pair = tray.filter((t) => t.kind === tile.kind).length === 2;
-  fx.push({ kind: 'fly', item: tile.kind, fromUid: tile.uid, toSlot, pair });
+  const nth = tray.filter((t) => t.kind === tile.kind).length;
+  fx.push({ kind: 'fly', item: tile.kind, fromUid: tile.uid, toSlot, nth });
   const remaining = revealUnblockedMystery(
     s.tiles.filter((t) => t.uid !== tileUid),
     fx,

@@ -53,7 +53,7 @@ function applyMagnet(s: CgState, resolveMatch: CgMatchResolver): CgStepResult | 
   for (const t of pulled) {
     const [nt, toSlot] = insertGrouped(tray, { uid: t.uid, kind: t.kind, originX: t.x, originY: t.y, originZ: t.z });
     tray = nt;
-    fx.push({ kind: 'fly', item: t.kind, fromUid: t.uid, toSlot, pair: false });
+    fx.push({ kind: 'fly', item: t.kind, fromUid: t.uid, toSlot, nth: nt.filter((x) => x.kind === t.kind).length });
   }
   const remaining = revealCgMystery(
     s.tiles.filter((t) => !pulledIds.has(t.uid)),

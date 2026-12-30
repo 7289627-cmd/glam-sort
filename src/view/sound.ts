@@ -179,26 +179,36 @@ export function playStar(index: number, delay: number): void {
 export function playUiClick(): void {
   whenAwake(() => play({ clip: 'click' }));
 }
-/** A tile that cannot be taken yet. Softer and lower than the warning for a full tray. */
-export const playNo = (): void => whenAwake(() => play({ clip: 'warn', semi: -5, gain: 0.5 }));
-function coldTap(): void {
-  if (!ctx || !busIn || effectsMuted() || buffers.has('tap')) return;
+/** Until its file is there, a tap is a small tone of our own, on the same note. */
+function coldTap(semi: number, delay: number): void {
+  if (!ctx || !busIn || effectsMuted()) return;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  const now = ctx.currentTime;
-  osc.frequency.setValueAtTime(960, now);
-  osc.frequency.exponentialRampToValueAtTime(340, now + 0.03);
-  gain.gain.setValueAtTime(0.11, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+  const at = ctx.currentTime + delay;
+  osc.frequency.setValueAtTime(400 * SEMI(semi), at);
+  osc.frequency.exponentialRampToValueAtTime(784 * SEMI(semi), at + 0.02);
+  gain.gain.setValueAtTime(0.11, at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.035);
   osc.connect(gain).connect(busIn);
-  osc.start(now);
-  osc.stop(now + 0.04);
+  osc.start(at);
+  osc.stop(at + 0.04);
 }
-function sfxTap(pair: boolean): void {
-  coldTap();
-  const jitter = (Math.random() - 0.5) * 1.6;
-  play({ clip: 'tap', semi: (pair ? 3.5 : 0) + jitter, gain: 0.85 });
+function tapNote(semi: number, gain: number, delay = 0): void {
+  if (buffers.has('tap')) play({ clip: 'tap', semi, gain, delay });
+  else coldTap(semi, delay);
 }
+/** A tile that cannot be taken yet: the tap itself, twice and falling, C and G. */
+export const playNo = (): void =>
+  whenAwake(() => {
+    tapNote(-7, 0.7);
+    tapNote(-12, 0.7, 0.07);
+  });
+/** Three of a kind climb G, C, E, in the key of the music, and the match answers on C. The third is under the match. */
+const TAP_NOTES = [0, 5, 9] as const;
+/** Never twice exactly the same, but always in tune. */
+const about = (n: number, by: number): number => n + (Math.random() - 0.5) * by;
+const sfxTap = (nth: number): void =>
+  tapNote(about(TAP_NOTES[nth - 1] ?? 0, 0.2), (nth === 3 ? 0.7 : 1) * about(0.95, 0.1));
 function sfxPop(combo: number): void {
   const step = PENTATONIC[Math.min(PENTATONIC.length - 3, Math.max(0, combo - 1))] ?? 0;
   // The pop is a C and stays one. Only the notes on top of it climb.
@@ -209,7 +219,7 @@ function sfxPop(combo: number): void {
   say(COMBO_LINE[combo]);
 }
 const FX_PLAY: Readonly<Record<FxEvent['kind'], (ev: FxEvent) => void>> = {
-  fly: (ev) => sfxTap(ev.kind === 'fly' && ev.pair),
+  fly: (ev) => sfxTap(ev.kind === 'fly' ? ev.nth : 1),
   pop: (ev) => sfxPop(ev.kind === 'pop' ? ev.combo : 1),
   iceShatter: () => {
     iceTurn = 1 - iceTurn;

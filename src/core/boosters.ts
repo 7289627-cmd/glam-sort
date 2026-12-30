@@ -61,7 +61,7 @@ export function applyMagnet(
   for (const t of picked) {
     const [nt, toSlot] = insertGrouped(tray, { uid: t.uid, kind: t.kind, originX: t.x, originY: t.y, originZ: t.z });
     tray = nt;
-    fx.push({ kind: 'fly', item: t.kind, fromUid: t.uid, toSlot, pair: false });
+    fx.push({ kind: 'fly', item: t.kind, fromUid: t.uid, toSlot, nth: nt.filter((x) => x.kind === t.kind).length });
   }
   const tiles = revealUnblockedMystery(
     s.tiles.filter((t) => !pickedSet.has(t.uid)),

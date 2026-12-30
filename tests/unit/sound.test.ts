@@ -3,6 +3,7 @@ import type * as Sound from '../../src/view/sound';
 
 /** A sound engine that behaves like an iPhone's: it sleeps until it is woken, and its clock stands still. */
 let started: string[] = [];
+let pitches: number[] = [];
 let asked: string[] = [];
 let online = true;
 let answer = { ok: true, status: 200 };
@@ -24,7 +25,10 @@ const node = (name: string) => {
     buffer: { name },
     ...{ gain: param(), threshold: param(), ratio: param(), playbackRate: param(), frequency: param() },
     connect: (to: unknown) => to,
-    start: () => started.push(n.buffer.name),
+    start: () => {
+      started.push(n.buffer.name);
+      pitches.push(12 * Math.log2(n.playbackRate.value));
+    },
     stop: vi.fn(),
     loop: false,
   };
@@ -60,7 +64,7 @@ const load = (): Promise<typeof Sound> => import('../../src/view/sound');
 const settle = (ms: number): Promise<unknown> => vi.advanceTimersByTimeAsync(ms);
 beforeEach(() => {
   vi.useFakeTimers();
-  [started, asked, online, engine, hidden] = [[], [], true, null, false];
+  [started, pitches, asked, online, engine, hidden] = [[], [], [], true, null, false];
   vi.stubGlobal('AudioContext', function AudioContext() {
     return fakeEngine();
   });
@@ -193,4 +197,28 @@ it('plays the files the iPhone app hands over without a status, and no broken on
     sfx.playUiClick();
     expect(started, protocol).toEqual(heard);
   }
+});
+
+it('taps in tune: three of a kind climb G, C, E, and a tile that is not free yet falls', async () => {
+  const sfx = await load();
+  sfx.unlockAudio();
+  await settle(10);
+  engine?.wake();
+  await settle(10);
+  [started, pitches] = [[], []];
+  for (const nth of [1, 2, 3]) sfx.playFxSound({ kind: 'fly', item: 'ring', fromUid: nth, toSlot: 0, nth });
+  sfx.playNo();
+  expect(started).toEqual(['tap', 'tap', 'tap', 'tap', 'tap']);
+  [0, 5, 9, -7, -12].forEach((note, i) => expect(Math.abs((pitches[i] ?? 99) - note)).toBeLessThan(0.11));
+});
+
+it('answers every tap before its file has come, also on a tile that is not free yet', async () => {
+  const sfx = await load();
+  online = false;
+  sfx.unlockAudio();
+  await settle(10);
+  engine?.wake();
+  sfx.playFxSound({ kind: 'fly', item: 'ring', fromUid: 1, toSlot: 0, nth: 1 });
+  sfx.playNo();
+  expect(started).toEqual(['blip', 'blip', 'blip']);
 });
