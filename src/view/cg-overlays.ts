@@ -91,7 +91,7 @@ function renderClearModal(s: CgState, m: Extract<CgModal, { kind: 'clear' }>): s
     ? `<button type="button" class="cta-btn cg-gold-btn" data-act="switchTab" data-arg="boutique">${ICON.star} NEW IN YOUR BOUTIQUE</button>`
     : '';
   return `<div class="modal-backdrop"><div class="card cg-clear-card">
-    <div class="pill-tag best">${m.isDaily ? 'DAILY COMPLETE!' : `STAGE ${m.stage} CLEAR!`}</div>
+    <div class="pill-tag best">${m.isDaily ? 'GLAMOROUS! DAILY COMPLETE' : `GLAMOROUS! STAGE ${m.stage} CLEAR`}</div>
     <div class="cg-clear-stars">${starIcons(m.stars)}</div>
     ${starRule(m.stars)}
     <h2>${seasonText(m.layoutName).toLowerCase()}</h2>

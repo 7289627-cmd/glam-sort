@@ -5,10 +5,11 @@ import type * as Sound from '../../src/view/sound';
 let started: string[] = [];
 let asked: string[] = [];
 let online = true;
+let answer = { ok: true, status: 200 };
 let engine: { state: string; suspend: () => Promise<void>; wake: () => void } | null = null;
 let hidden = false;
 const events = new EventTarget();
-const page = Object.assign(new EventTarget(), {});
+const page = Object.assign(new EventTarget(), { documentElement: { dataset: { season: 'winter' } } });
 Object.defineProperty(page, 'hidden', { get: () => hidden });
 
 const param = () => ({
@@ -63,13 +64,15 @@ beforeEach(() => {
   vi.stubGlobal('AudioContext', function AudioContext() {
     return fakeEngine();
   });
+  answer = { ok: true, status: 200 };
+  vi.stubGlobal('location', { protocol: 'https:' });
   vi.stubGlobal('window', events);
   vi.stubGlobal('document', page);
   vi.stubGlobal('fetch', (url: string) => {
     asked.push(url);
     const name = url.replace(/.*\/|\.mp3/g, '');
     const body = new TextEncoder().encode(name).buffer;
-    return online ? Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(body) }) : Promise.reject(Error());
+    return online ? Promise.resolve({ ...answer, arrayBuffer: () => Promise.resolve(body) }) : Promise.reject(Error());
   });
 });
 afterEach(() => {
@@ -141,5 +144,53 @@ it('rests the sound while the page is away and wakes it on return and with every
       events.dispatchEvent(new Event(lift));
       expect(resume, `${state} ${lift}`).toHaveBeenCalledOnce();
     }
+  }
+});
+
+it('says what the screen says, never the same way twice running, and not at every match', async () => {
+  const sfx = await load();
+  sfx.unlockAudio();
+  await settle(10);
+  engine?.wake();
+  const voices = (): string[] => started.filter((name) => name.startsWith('vo-'));
+  const pop = (combo: number): void =>
+    sfx.playFxSound({ kind: 'pop', combo, pts: 10, slots: [0, 1, 2], item: 'latte' });
+  for (const combo of [1, 2, 3, 4, 5]) pop(combo);
+  expect(voices(), 'the fifth comes too soon after the third').toEqual(['vo-fabulous-1']);
+  pop(7);
+  expect(voices(), 'seven in a row is rare enough to be said at once').toEqual(['vo-fabulous-1', 'vo-magnifique-1']);
+  const at = (currentTime: number): unknown => Object.assign(engine ?? {}, { currentTime });
+  at(30);
+  for (const combo of [3, 4, 5]) pop(combo);
+  at(60);
+  pop(3);
+  at(61);
+  sfx.playFxSound({ kind: 'waveClear', wave: 1, pts: 10, stars: 3 });
+  expect(voices().slice(2), 'the next time she waits for five, and a cleared stage never waits').toEqual([
+    'vo-oohlala-1',
+    'vo-fabulous-2',
+    'vo-glamorous-1',
+  ]);
+  for (const kind of ['warn', 'fail', 'undo'] as const) sfx.playFxSound({ kind });
+  expect(voices(), 'nothing is said about a mistake or a loss').toHaveLength(5);
+  expect(asked.filter((url) => url.includes('bgm'))).toEqual(['./audio/bgm-winter.mp3']);
+});
+
+it('plays the files the iPhone app hands over without a status, and no broken ones from a website', async () => {
+  answer = { ok: false, status: 0 };
+  for (const [protocol, heard] of [
+    ['https:', []],
+    ['capacitor:', ['click']],
+  ] as const) {
+    vi.resetModules();
+    started = [];
+    vi.stubGlobal('location', { protocol });
+    const sfx = await load();
+    sfx.unlockAudio();
+    await settle(10);
+    engine?.wake();
+    started = [];
+    sfx.playUiClick();
+    expect(started, protocol).toEqual(heard);
   }
 });

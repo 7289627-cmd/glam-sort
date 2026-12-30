@@ -88,7 +88,7 @@ const watchCallouts = (page: Page): Promise<unknown> =>
     proto.fillText = function (text, x, y) {
       const { dataset } = document.body;
       const top = (this.getTransform().transformPoint({ x, y }).y / this.canvas.height) * window.innerHeight - 30;
-      if (/LOVELY|LEFT/.test(text)) {
+      if (/CHIC!|LEFT/.test(text)) {
         dataset['highest'] = String(Math.min(Number(dataset['highest'] ?? 9999), top));
         dataset['note'] = text;
       }

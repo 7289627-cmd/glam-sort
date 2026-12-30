@@ -21,7 +21,8 @@ type Spark = {
 type Pt = readonly [number, number];
 const COLORS = ['#ff3b7f', '#ffd166', '#fff1af', '#54e6d6', '#ff95bd', '#ffffff'] as const;
 const ICE_COLORS = ['#e0f7ff', '#7dd3fc', '#38bdf8', '#ffffff'] as const;
-const CALLOUTS = ['NICE!', 'GREAT!', 'SUPER!', 'AWESOME!', 'AMAZING!', 'UNSTOPPABLE!'] as const;
+// The third, fifth and seventh in a row are also said, see voice.ts.
+const CALLOUTS = ['CUTE!', 'CHIC!', 'FABULOUS!', 'GORGEOUS!', 'OOH LA LA!', 'MAGNIFIQUE!'] as const;
 let cvs: HTMLCanvasElement | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
 let vw = 0;
@@ -97,7 +98,7 @@ function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
   const col = ev.combo >= 2 ? '#ffd166' : '#ff5e96';
   amb.addRing(mid[0], mid[1], ev.combo >= 2 ? 150 : 105, col);
   burstAt(mid, ev.combo >= 2 ? 22 : 16, ev.combo >= 2 ? 320 : 235);
-  const text = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'NICE!';
+  const text = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'CUTE!';
   amb.setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.92, col, big: ev.combo >= 2 });
 }
 function emitTileBursts(uids: readonly number[], ringCol: string, palette: readonly string[]): void {
@@ -109,7 +110,7 @@ function emitTileBursts(uids: readonly number[], ringCol: string, palette: reado
   }
 }
 function bannerRank(text: string): number {
-  if (text.startsWith('STAGE')) return 3;
+  if (text === 'GLAMOROUS!') return 3;
   return text === 'NEW BEST!' ? 2 : 1;
 }
 function bigBanner(text: string, sub: string, yPct: number, col: string): void {
@@ -149,7 +150,7 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
     if (ev.kind !== 'waveClear') return;
     burstAt([vw * 0.28, vh * 0.42], 26, 310);
     burstAt([vw * 0.72, vh * 0.42], 26, 310);
-    bigBanner(`STAGE ${ev.wave} CLEAR!`, `+${ev.pts} · +${ev.stars}★`, 0.42, '#4ade80');
+    bigBanner('GLAMOROUS!', `STAGE ${ev.wave} CLEAR · +${ev.stars}★`, 0.42, '#4ade80');
   },
   fail: () => {
     flyers = [];
@@ -169,7 +170,7 @@ export function emitUpgradeFx(stationId: string, booster: string): void {
   burstAt(pt, 32, 310);
   // It rises while it fades, so it starts well under the top of the room.
   const room = document.querySelector('.cg-room-canvas')?.getBoundingClientRect().top ?? 0;
-  bigBanner('LOVELY!', `+1 ${booster.toUpperCase()}`, Math.max(0.24, (room + 100) / vh), '#ffd166');
+  bigBanner('TRÈS CHIC!', `+1 ${booster.toUpperCase()}`, Math.max(0.24, (room + 100) / vh), '#ffd166');
 }
 export function emitFx(events: readonly FxEvent[]): void {
   if (reduced()) return;

@@ -48,7 +48,7 @@ function handleCgFx(rt: CgRt, fx: readonly CgFxEvent[]): void {
   for (const ev of fx) {
     if (ev.kind === 'upgrade') {
       emitUpgradeFx(ev.stationId, ev.booster);
-      sfx.playFxSound({ kind: 'milestone', tier: `T${ev.tier}`, booster: ev.booster });
+      sfx.playBought();
       sdk.happytime();
       continue;
     }

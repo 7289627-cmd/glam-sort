@@ -99,7 +99,7 @@ test('CrazyGames 16:9 Panoramic Studio: Stage 1 -> Clear -> Boutique Makeover ->
   await page.screenshot({ path: 'qa-artifacts/cg-v3-1280-stage1.png' });
 
   await verifyPersistentDomAndClearStage1(page);
-  await expect(page.locator('.cg-clear-card')).toBeVisible();
+  await expect(page.locator('.cg-clear-card')).toContainText('GLAMOROUS!');
   await page.waitForTimeout(280);
   await page.screenshot({ path: 'qa-artifacts/cg-v3-1280-clear.png' });
 

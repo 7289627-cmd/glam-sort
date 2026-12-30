@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { CLIPS } from '../../src/view/clips';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -33,7 +34,7 @@ test('the board opens with a picture on every tile, and the rest is asked for af
   release();
   await expect(page.locator('.cg-tile')).toHaveCount(27);
   expect(await blankTiles(page)).toBe(0);
-  await expect.poll(sounds).toBe(16);
+  await expect.poll(sounds).toBe(CLIPS.length);
   expect(new Set(asked.filter((f) => /-(wide|portrait)\.webp/.test(f))).size, 'one backdrop').toBe(1);
 });
 
