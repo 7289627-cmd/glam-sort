@@ -5,7 +5,7 @@ export type PhoneSetup = Readonly<{
   platform: 'ios' | 'android';
   consent: 'form' | 'fine' | 'refused' | 'offline';
   reward: 'earned' | 'closed' | 'no fill' | 'no network';
-  age: 'child' | 'teen' | 'adult' | 'unknown' | 'broken';
+  age: 'child' | 'teen' | 'adult' | 'unknown' | 'broken' | 'silent';
 }>;
 type Listener = (data: unknown) => void;
 const METHODS = [
@@ -35,8 +35,10 @@ function answerCalls(): void {
     canRequestAds: bridge.setup.consent !== 'refused',
     privacyOptionsRequirementStatus: bridge.setup.consent === 'fine' ? 'NOT_REQUIRED' : 'REQUIRED',
   });
+  // A race with nobody in it never ends: the phone stays silent.
+  const noAge = (): object => Promise.race(bridge.setup.age === 'broken' ? [Promise.reject(Error('No answer'))] : []);
   const answers: Record<string, () => object> = {
-    ask: () => (bridge.setup.age === 'broken' ? Promise.reject(Error('No answer')) : { group: bridge.setup.age }),
+    ask: () => (/broken|silent/.test(bridge.setup.age) ? noAge() : { group: bridge.setup.age }),
     trackingAuthorizationStatus: () => ({ status: 'notDetermined' }),
     requestConsentInfo: () => (bridge.setup.consent === 'offline' ? Promise.reject(Error('No network')) : info(false)),
     showConsentForm: () => info(true),

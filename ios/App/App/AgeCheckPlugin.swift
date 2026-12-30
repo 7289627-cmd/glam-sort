@@ -28,12 +28,13 @@ final class AgeCheckPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// "unknown": no such law here, or Apple can't tell, for example in a build signed without its age range permission.
-    /// Where the law applies and no answer comes, the player counts as under 18: no tracking, no personalized ads.
+    /// "unknown": no such law here. When Apple can't tell, for example without an Apple account or a network, or when the
+    /// law applies and no answer comes, the player counts as under 18: no tracking, no personalized ads.
     @available(iOS 26.2, *)
     @MainActor
     private static func group(over screen: UIViewController) async -> String {
-        guard (try? await AgeRangeService.shared.isEligibleForAgeFeatures) == true else { return "unknown" }
+        guard let lawApplies = try? await AgeRangeService.shared.isEligibleForAgeFeatures else { return "teen" }
+        guard lawApplies else { return "unknown" }
         guard let answer = try? await AgeRangeService.shared.requestAgeRange(ageGates: 13, 18, in: screen),
             case .sharing(let range) = answer
         else { return "teen" }

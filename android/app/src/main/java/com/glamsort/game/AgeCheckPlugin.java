@@ -26,7 +26,7 @@ public class AgeCheckPlugin extends Plugin {
     private static final int TEEN = 13;
     private static final int ADULT = 18;
 
-    /** "unknown": no such law here, or Google Play can't tell. Where the law applies and no answer comes: "teen". */
+    /** "unknown": no such law here. Google Play can't tell, or the law applies and no answer comes: "teen", the careful way. */
     @PluginMethod
     public void ask(PluginCall call) {
         try {
@@ -37,9 +37,9 @@ public class AgeCheckPlugin extends Plugin {
                     if (law) askAccess(play, call);
                     else answer(call, "unknown");
                 })
-                .addOnFailureListener((e) -> answer(call, "unknown"));
+                .addOnFailureListener((e) -> answer(call, "teen"));
         } catch (RuntimeException e) {
-            answer(call, "unknown");
+            answer(call, "teen");
         }
     }
 

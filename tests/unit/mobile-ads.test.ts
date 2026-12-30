@@ -12,6 +12,7 @@ const mock = vi.hoisted(() => {
   return {
     listeners,
     consent,
+    phone: { platform: 'android' },
     ask: vi.fn(() => Promise.resolve({ group: 'unknown' })),
     api: {
       requestConsentInfo: vi.fn().mockResolvedValue(consent),
@@ -22,6 +23,7 @@ const mock = vi.hoisted(() => {
       showRewardVideoAd: vi.fn(),
       prepareInterstitial: vi.fn(),
       showInterstitial: vi.fn(),
+      trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'denied' }),
       addListener: (key: string, listener: () => void) => {
         listeners.set(key, listener);
         return Promise.resolve({ remove: () => Promise.resolve(listeners.delete(key)) });
@@ -30,7 +32,7 @@ const mock = vi.hoisted(() => {
   };
 });
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: () => true },
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => mock.phone.platform },
   registerPlugin: () => ({ ask: mock.ask }),
 }));
 vi.mock('@capacitor-community/admob', () => ({
@@ -44,6 +46,7 @@ const fire = (event: string): void => mock.listeners.get(event)?.();
 beforeEach(() => {
   vi.stubGlobal('window', globalThis);
   vi.clearAllMocks();
+  mock.phone.platform = 'android';
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -177,11 +180,15 @@ it('remembers the last ad when the app is closed and opened again', async () => 
   expect(await next).toBe('finished');
 });
 it.each([
-  ['teen', { tagForUnderAgeOfConsent: true }, true],
-  ['adult', {}, false],
-  ['unknown', {}, false],
-])('limits ads to the ones for everyone, and marks a %s as the law wants', async (group, mark, underAge) => {
+  ['ios', 'teen', { tagForUnderAgeOfConsent: true }, true],
+  ['ios', 'adult', {}, false],
+  ['ios', 'unknown', {}, false],
+  ['android', 'teen', { tagForChildDirectedTreatment: true }, true],
+  ['android', 'adult', { tagForChildDirectedTreatment: true }, false],
+  ['android', 'unknown', { tagForChildDirectedTreatment: true }, false],
+])('on %s limits ads to the ones for everyone, and marks a %s as the rules want', async (os, group, mark, underAge) => {
   vi.resetModules();
+  mock.phone.platform = os;
   const fresh = await import('../../src/platform/mobile-ads');
   mock.ask.mockResolvedValueOnce({ group });
   await fresh.initMobileAds();
@@ -205,11 +212,14 @@ it('shows a child under 13 no ads, and asks nothing about them', async () => {
   expect(mock.api.initialize).not.toHaveBeenCalled();
   expect(mock.api.prepareRewardVideoAd).not.toHaveBeenCalled();
 });
-it('goes on as before when the phone gives no answer about the age', async () => {
+it('counts a player as under 18 when the phone cannot say anything about the age', async () => {
   vi.resetModules();
+  mock.phone.platform = 'ios';
   const fresh = await import('../../src/platform/mobile-ads');
   mock.ask.mockRejectedValueOnce(Error('not available'));
   await fresh.initMobileAds();
-  expect(mock.api.requestConsentInfo).toHaveBeenCalledWith({ tagForUnderAgeOfConsent: false });
+  expect(mock.api.trackingAuthorizationStatus, 'no tracking question').not.toHaveBeenCalled();
+  expect(mock.api.requestConsentInfo).toHaveBeenCalledWith({ tagForUnderAgeOfConsent: true });
+  expect(mock.api.initialize).toHaveBeenCalledWith(expect.objectContaining({ tagForUnderAgeOfConsent: true }));
   expect(fresh.adsReady()).toBe(true);
 });

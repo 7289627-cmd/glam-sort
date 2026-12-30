@@ -59,12 +59,17 @@ async function requestIosTracking(): Promise<void> {
 
 let age: AgeGroup = 'unknown';
 
-/** The game is rated 4+, so everybody gets only ads made for everyone. A child under 13 never gets here: no ads at all. */
+/**
+ * The game is rated 4+, so everybody gets only ads made for everyone. A child under 13 never gets here: no ads at all.
+ * On Google Play the game is for 13 and up, and many countries count 13 to 17 as children. Google's families rules then want
+ * no personalized ads for anybody whose age is unknown, so there every request is marked as being for a child.
+ */
 function adRules(): AdMobInitializationOptions {
   const rules = {
     initializeForTesting: import.meta.env.VITE_ADMOB_TESTING !== '0',
     maxAdContentRating: MaxAdContentRating.General,
   };
+  if (!isIos()) return { ...rules, tagForChildDirectedTreatment: true };
   return age === 'teen' ? { ...rules, tagForUnderAgeOfConsent: true } : rules;
 }
 
