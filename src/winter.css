@@ -105,7 +105,7 @@ html[data-season='winter'] .cg-root:has(.modal-backdrop) .cg-tabletop::after {
 html[data-season='winter'] .cg-room-canvas {
   background-image: url('/ui/winter-salon.svg');
 }
-html[data-season='winter'] .cg-room-head {
+html[data-season='winter'] .cg-next {
   background: linear-gradient(#eaf1fa, #fff8f2);
   color: #4a1638;
 }

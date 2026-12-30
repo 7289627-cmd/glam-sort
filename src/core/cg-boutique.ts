@@ -102,17 +102,28 @@ export function nextUpgradeReward(st: BoutiqueStation, level: number): BoosterId
   return st.rewards[level] ?? 'magnet';
 }
 
-export function totalBoutiqueUpgrades(levels: BoutiqueLevels): number {
-  return BOUTIQUE_STATIONS.reduce((sum, st) => sum + levels[st.id], 0);
+export type NextUpgrade = {
+  readonly st: BoutiqueStation;
+  readonly level: number;
+  readonly cost: number;
+  readonly reward: BoosterId;
+};
+
+/** The shop offers one thing at a time: the cheapest. Of two at the same price, the first in the list. */
+export function nextUpgrade(levels: BoutiqueLevels): NextUpgrade | null {
+  return BOUTIQUE_STATIONS.reduce<NextUpgrade | null>((best, st) => {
+    const level = levels[st.id];
+    const cost = nextUpgradeCost(st, level);
+    if (cost === null || (best !== null && best.cost <= cost)) return best;
+    return { st, level, cost, reward: nextUpgradeReward(st, level) };
+  }, null);
 }
 
-export const MAX_BOUTIQUE_UPGRADES = BOUTIQUE_STATIONS.length * 3;
-
-/** How many upgrades these stars buy together, the cheapest first. */
+/** How many upgrades these stars buy, one after the other. */
 export function affordableUpgradeCount(stars: number, levels: BoutiqueLevels): number {
-  const costs = BOUTIQUE_STATIONS.map((st) => nextUpgradeCost(st, levels[st.id]) ?? Infinity).sort((a, b) => a - b);
-  let left = stars;
-  return costs.filter((cost) => (left -= cost) >= 0).length;
+  const next = nextUpgrade(levels);
+  if (next === null || next.cost > stars) return 0;
+  return 1 + affordableUpgradeCount(stars - next.cost, { ...levels, [next.st.id]: next.level + 1 });
 }
 
 export function cgThemeUnlocked(levels: BoutiqueLevels, theme: ThemeId): boolean {

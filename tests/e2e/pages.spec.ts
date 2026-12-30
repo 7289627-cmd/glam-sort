@@ -38,6 +38,7 @@ for (const [width, height] of [
 test('PLAY STAGE in the shop has room for its words on an upright iPad', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await openAt(page, 36, 'boutique');
+  await expect(page.locator('.cg-next button')).toHaveCount(1);
   const room = await page.locator('.cg-room-play').evaluate((el) => {
     const words = document.createRange();
     words.selectNodeContents(el);

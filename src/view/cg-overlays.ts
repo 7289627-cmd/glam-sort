@@ -1,54 +1,14 @@
-import {
-  affordableUpgradeCount,
-  BOUTIQUE_STATIONS,
-  cgThemeUnlocked,
-  MAX_BOUTIQUE_UPGRADES,
-  nextUpgradeCost,
-  nextUpgradeReward,
-  totalBoutiqueUpgrades,
-} from '../core/cg-boutique';
+import { affordableUpgradeCount, cgThemeUnlocked } from '../core/cg-boutique';
 import { CG_LAYOUTS } from '../core/cg-layouts';
-import { stageAhead } from '../core/cg-navigation';
 import { liveStreak } from '../core/cg-stage';
 import type { CgModal, CgState } from '../core/cg-types';
 import { runBarProgress, THEMES } from '../core/meta';
-import { fixture } from './salon';
 import { ICON } from './icons';
 import { phoneSettings } from './phone-settings';
 import { itemSrc, seasonText } from './season';
 
 function starIcons(n: number): string {
   return [1, 2, 3].map((i) => `<span class="cg-st${i <= n ? ' lit' : ''}">${ICON.star}</span>`).join('');
-}
-
-function renderStationCard(s: CgState, st: (typeof BOUTIQUE_STATIONS)[number]): string {
-  const lv = s.save.boutique[st.id];
-  const cost = nextUpgradeCost(st, lv);
-  const canBuy = cost !== null && s.save.stars >= cost;
-  const reward = nextUpgradeReward(st, lv);
-  const tierLbl = lv === 0 ? 'Preview' : (st.tiers[lv - 1] ?? st.tiers[2]);
-  const cta =
-    cost === null
-      ? '<span class="st-max">MAXED ★</span>'
-      : `<span class="st-cost${canBuy ? ' ready' : ''}">${ICON.star}${cost} · +1 ${reward.toUpperCase()}</span>`;
-  return `<button type="button" class="cg-station lv-${lv}${canBuy ? ' can-buy' : ''}" data-act="upgradeStation" data-arg="${st.id}" data-station="${st.id}" ${canBuy ? '' : ' disabled'}>
-    <span class="st-pedestal">${fixture(st, lv)}</span>
-    <span class="st-info"><b>${seasonText(st.name)}</b><i>${tierLbl}</i><span class="st-stars">${starIcons(lv)}</span>${cta}</span>
-  </button>`;
-}
-
-export function renderBoutiqueRoom(s: CgState): string {
-  const done = totalBoutiqueUpgrades(s.save.boutique);
-  const pct = Math.round((done / MAX_BOUTIQUE_UPGRADES) * 100);
-  const hotspots = BOUTIQUE_STATIONS.map((st) => renderStationCard(s, st)).join('');
-  return `<section class="cg-boutique-view" aria-label="Parisian Boutique Makeover">
-    <div class="cg-room-head">
-      <div class="cg-room-title"><h2>${seasonText('La Boutique')}</h2><p>Win stars to decorate your Paris salon and earn boosters.</p></div>
-      <div class="cg-room-prog"><span>${done} / ${MAX_BOUTIQUE_UPGRADES} Upgrades</span><div class="cg-prog-track"><i style="width:${pct}%"></i></div></div>
-      <button type="button" class="cta-btn green cg-room-play" data-act="switchTab" data-arg="play">${ICON.play} PLAY STAGE ${stageAhead(s)}</button>
-    </div>
-    <div class="cg-room-canvas"><div class="salon-window" aria-hidden="true"></div>${hotspots}</div>
-  </section>`;
 }
 
 const journeyItems = [
@@ -128,7 +88,7 @@ function renderClearModal(s: CgState, m: Extract<CgModal, { kind: 'clear' }>): s
   const canShop = affordableUpgradeCount(s.save.stars, s.save.boutique) > 0;
   const bonus = m.bonusStars > 0 ? `<span class="cg-bonus-pill">+${m.bonusStars}★ DAILY BONUS + 1 MAGNET!</span>` : '';
   const shopBtn = canShop
-    ? `<button type="button" class="cta-btn cg-gold-btn" data-act="switchTab" data-arg="boutique">${ICON.star} DECORATE BOUTIQUE (${s.save.stars}★)</button>`
+    ? `<button type="button" class="cta-btn cg-gold-btn" data-act="switchTab" data-arg="boutique">${ICON.star} NEW IN YOUR BOUTIQUE</button>`
     : '';
   return `<div class="modal-backdrop"><div class="card cg-clear-card">
     <div class="pill-tag best">${m.isDaily ? 'DAILY COMPLETE!' : `STAGE ${m.stage} CLEAR!`}</div>
@@ -136,7 +96,7 @@ function renderClearModal(s: CgState, m: Extract<CgModal, { kind: 'clear' }>): s
     ${starRule(m.stars)}
     <h2>${seasonText(m.layoutName).toLowerCase()}</h2>
     <div class="win-score">+${m.pts.toLocaleString()}</div>
-    <p class="lead">Earned +${m.stars + m.bonusStars}★ · <span data-bank>Star Bank ${s.save.stars}★</span></p>
+    <p class="lead">+${m.stars + m.bonusStars}★ · <span data-bank>You have ${s.save.stars}★</span></p>
     ${bonus}
     <div class="btn-stack">
       <button type="button" class="cta-btn green pulse-cta" data-act="nextStage">${ICON.play} ${m.isDaily ? 'CONTINUE JOURNEY' : `PLAY STAGE ${m.stage + 1}`}</button>
@@ -197,7 +157,7 @@ function renderPause(s: CgState): string {
   return `<div class="modal-backdrop"><div class="card wide-card">
     <h2>Studio Settings</h2>
     <p class="lead">${seasonText(s.spec.layoutName)}${PHONE ? '' : KEYS}</p>
-    <div class="sec-label">BOUTIQUE TABLE PALETTE</div>
+    <div class="sec-label">TABLE COLOR</div>
     <div class="theme-grid">${themes}</div>
     <div class="btn-stack">
  <div class="btn-row mix">

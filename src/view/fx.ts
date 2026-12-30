@@ -163,13 +163,13 @@ export function emitTileSparkle(tileUid: number): void {
   amb.addTrailGlint(pt[0] - 14, pt[1] - 16);
   amb.addTrailGlint(pt[0] + 16, pt[1] - 8);
 }
-export function emitUpgradeFx(stationId: string, tier: number, booster: string): void {
+export function emitUpgradeFx(stationId: string, booster: string): void {
   const pt: Pt = centerOf(`[data-station="${stationId}"]`) ?? [vw / 2, vh * 0.48];
   amb.addRing(pt[0], pt[1], 145, '#ffd166');
   burstAt(pt, 32, 310);
-  // It rises while it fades, so it starts well under the heading of the room.
+  // It rises while it fades, so it starts well under the top of the room.
   const room = document.querySelector('.cg-room-canvas')?.getBoundingClientRect().top ?? 0;
-  bigBanner(`TIER ${tier} UPGRADE!`, `+1 ${booster.toUpperCase()}`, Math.max(0.24, (room + 100) / vh), '#ffd166');
+  bigBanner('LOVELY!', `+1 ${booster.toUpperCase()}`, Math.max(0.24, (room + 100) / vh), '#ffd166');
 }
 export function emitFx(events: readonly FxEvent[]): void {
   if (reduced()) return;

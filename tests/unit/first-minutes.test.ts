@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affordableUpgradeCount } from '../../src/core/cg-boutique';
+import { affordableUpgradeCount, nextUpgrade } from '../../src/core/cg-boutique';
 import { initCgGame, stepCg } from '../../src/core/cg-engine';
 import { packBoards, unpackBoards } from '../../src/core/cg-keep';
 import { stageAhead } from '../../src/core/cg-navigation';
@@ -94,4 +94,18 @@ it('names the stage that PLAY in the shop really opens', () => {
 it('counts the upgrades the stars buy together, not each one alone', () => {
   const levels = defaultCgSave().boutique;
   expect([0, 1, 2, 3, 4, 6].map((stars) => affordableUpgradeCount(stars, levels))).toEqual([0, 1, 2, 2, 3, 4]);
+});
+
+it('offers one upgrade at a time: every piece once, then nicer ones, until all 18 are there', () => {
+  const offered: string[] = [];
+  const costs: number[] = [];
+  let levels = defaultCgSave().boutique;
+  for (let next = nextUpgrade(levels); next !== null; next = nextUpgrade(levels)) {
+    offered.push(next.st.id);
+    costs.push(next.cost);
+    levels = { ...levels, [next.st.id]: next.level + 1 };
+  }
+  expect(offered.slice(0, 6)).toEqual(['chandelier', 'espresso', 'perfume', 'handbag', 'vanity', 'crown']);
+  expect(costs).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 8, 9, 10, 11, 12, 14]);
+  expect(Object.values(levels)).toEqual([3, 3, 3, 3, 3, 3]);
 });

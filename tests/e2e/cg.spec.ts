@@ -62,12 +62,14 @@ async function verifyBoutiqueAndDaily(page: Page): Promise<void> {
   await expect(page.locator('.cg-clear-card')).toBeVisible();
   await page.locator('.cg-clear-card [data-act="switchTab"][data-arg="boutique"]').click();
   await expect(page.locator('.cg-boutique-view')).toBeVisible();
-  await page.locator('[data-act="upgradeStation"][data-arg="chandelier"]').click();
-  await page.waitForTimeout(260);
+  await page.locator('.cg-next-buy[data-arg="chandelier"]').click();
+  await page.waitForTimeout(600);
   await assertAllImagesLoaded(page);
   await page.screenshot({ path: 'qa-artifacts/cg-v3-1280-boutique.png' });
   const tierAfter = await page.evaluate(() => window.__CG_QA__?.state().save.boutique.chandelier ?? 0);
   expect(tierAfter, 'upgraded chandelier to tier 1').toBe(1);
+  await page.locator('.cg-next-buy[data-arg="espresso"]').click();
+  await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'PLAY STAGE 2' }).click();
   await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 2');
   await expect(page.locator('.cg-tile').first()).toBeVisible();
@@ -136,7 +138,7 @@ test('CrazyGames embedded iframe 907x510 + mobile 390x844 fit sweep', async ({ p
     await expect(page.locator('.cg-station')).toHaveCount(6);
     const fit = await page.locator('.cg-room-canvas').evaluate((room) => {
       const bounds = room.getBoundingClientRect();
-      return [...room.querySelectorAll('.cg-station,.st-info,.st-cost,.st-pedestal')].every((el) => {
+      return [...room.querySelectorAll('.cg-station,.st-pedestal')].every((el) => {
         const r = el.getBoundingClientRect();
         return (
           r.left >= bounds.left &&

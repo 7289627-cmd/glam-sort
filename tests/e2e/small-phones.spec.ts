@@ -88,7 +88,7 @@ const watchCallouts = (page: Page): Promise<unknown> =>
     proto.fillText = function (text, x, y) {
       const { dataset } = document.body;
       const top = (this.getTransform().transformPoint({ x, y }).y / this.canvas.height) * window.innerHeight - 30;
-      if (/UPGRADE|LEFT/.test(text)) {
+      if (/LOVELY|LEFT/.test(text)) {
         dataset['highest'] = String(Math.min(Number(dataset['highest'] ?? 9999), top));
         dataset['note'] = text;
       }
@@ -96,18 +96,30 @@ const watchCallouts = (page: Page): Promise<unknown> =>
     };
   });
 
-test('the upgrade message stays below the heading of the boutique, and a double tap buys once', async ({ page }) => {
+test('the upgrade message stays inside the room, and a double tap buys once', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await watchCallouts(page);
   await openGame(page, { unlockedStage: 4, stars: 8, totalStarsEarned: 8 });
   await page.locator('[data-cg-tab="boutique"]').click();
-  await page.locator('[data-station="espresso"]').dblclick();
+  await page.locator('.cg-next-buy').dblclick();
   await page.waitForTimeout(1600);
   const room = await page.locator('.cg-room-canvas').boundingBox();
   const highest = Number(await page.locator('body').getAttribute('data-highest'));
   expect(highest).toBeGreaterThan(room?.y ?? 9999);
   expect(highest).toBeLessThan(720);
   await expect(page.locator('[data-stars]')).toHaveText('7');
+});
+
+test('a double tap on the last thing the stars can buy does not press PLAY, which then stands there', async ({
+  page,
+}) => {
+  await openGame(page, { unlockedStage: 4, stars: 2, totalStarsEarned: 8 });
+  await page.locator('[data-cg-tab="boutique"]').click();
+  await page.locator('.cg-next-buy').click();
+  await page.waitForTimeout(600);
+  await page.locator('.cg-next-buy').dblclick();
+  await expect(page.locator('.cg-room-play')).toBeVisible();
+  await expect(page.locator('[data-stars]')).toHaveText('0');
 });
 
 test('a booster that has run out says so', async ({ page }) => {

@@ -142,7 +142,7 @@ jobs:
           disable-animations: false
           # A small screen and this way of drawing: with the usual ones the virtual phone itself froze within minutes.
           emulator-options: -no-window -gpu swangle_indirect -skin 540x1200 -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/android-launch.sh aab/*.aab com.glamsort.game launch && if [ "${{ inputs.admob_testing }}" = 1 ] && [ -n "${{ matrix.play }}" ]; then node scripts/android-play/run.mjs com.glamsort.game launch/play "${{ matrix.play }}"; fi
+          script: bash scripts/android-test.sh aab/*.aab com.glamsort.game launch "${{ inputs.admob_testing == '1' && matrix.play || '' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

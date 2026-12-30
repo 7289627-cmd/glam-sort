@@ -47,7 +47,7 @@ const shouldPlay = (ev: CgFxEvent, fx: readonly CgFxEvent[]): boolean => !fx.som
 function handleCgFx(rt: CgRt, fx: readonly CgFxEvent[]): void {
   for (const ev of fx) {
     if (ev.kind === 'upgrade') {
-      emitUpgradeFx(ev.stationId, ev.tier, ev.booster);
+      emitUpgradeFx(ev.stationId, ev.booster);
       sfx.playFxSound({ kind: 'milestone', tier: `T${ev.tier}`, booster: ev.booster });
       sdk.happytime();
       continue;
@@ -129,11 +129,13 @@ function buildActionMap(rt: CgRt): Readonly<Record<string, (el: HTMLElement) => 
     startDaily: () => dispatchCg(rt, { type: 'startDaily', dayKey: utcDayKey() }),
     switchTab: (el) => {
       const tab = asTab(el.dataset['arg'] ?? '');
-      if (tab !== null) dispatchCg(rt, { type: 'switchTab', tab });
+      // PLAY can take the place of the price: the second half of a double tap must not press it.
+      const again = el.classList.contains('cg-room-play') && pressedTwice('shop', performance.now());
+      if (tab !== null && !again) dispatchCg(rt, { type: 'switchTab', tab });
     },
     upgradeStation: (el) => {
       const id = el.dataset['arg'] ?? '';
-      if (isStationId(id) && !pressedTwice(id, performance.now())) dispatchCg(rt, { type: 'upgradeStation', id });
+      if (isStationId(id) && !pressedTwice('shop', performance.now())) dispatchCg(rt, { type: 'upgradeStation', id });
     },
     reviveAd: () => askRevive(rt),
     reviveFree: () => dispatchCg(rt, { type: 'revive' }),

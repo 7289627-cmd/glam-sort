@@ -4,9 +4,9 @@ import { openPhone } from '../../tests/e2e/phone-bridge.ts';
 const APP = path.resolve('dist-mobile');
 const HOST = 'http://localhost';
 const DAY = 86_400_000;
-// What the boutique pieces below cost in the game: 5 + 5 + 2 + 2 + 10 + 3.
-const BOUTIQUE = { chandelier: 2, espresso: 2, perfume: 1, handbag: 1, vanity: 2, crown: 1 };
-const SPENT = 27;
+// The first nine things the shop offers, and what they cost: all six pieces for 12, then 4 + 4 + 5.
+const BOUTIQUE = { chandelier: 2, espresso: 2, perfume: 2, handbag: 1, vanity: 1, crown: 1 };
+const SPENT = 25;
 
 /** A save a player can really have: stars from the stages before, plus two dailies at 5 stars each. */
 function saveAt(stage) {

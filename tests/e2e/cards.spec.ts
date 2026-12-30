@@ -92,24 +92,36 @@ for (const [width, height] of [
   });
 }
 
-test('every price in the boutique is on one line on an upright tablet', async ({ page }) => {
-  await page.setViewportSize({ width: 810, height: 1440 });
-  await openGame(page, {
-    unlockedStage: 12,
-    stars: 20,
-    totalStarsEarned: 47,
-    boutique: { chandelier: 2, espresso: 2, perfume: 1, handbag: 1, vanity: 2, crown: 1 },
-  });
-  await page.locator('[data-cg-tab="boutique"]').click();
-  for (const width of [768, 810, 900]) {
-    await page.setViewportSize({ width, height: 1440 });
-    const prices = await page.locator('.st-cost').evaluateAll((els) =>
-      els.map((el) => {
-        const plate = el.closest('.st-info')?.getBoundingClientRect() ?? new DOMRect();
-        const r = el.getBoundingClientRect();
-        return r.height < 26 && el.scrollWidth <= el.clientWidth && r.left >= plate.left && r.right <= plate.right;
-      }),
-    );
-    expect(prices, `${width} wide`).toEqual([true, true, true, true, true, true]);
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [667, 331],
+  [810, 1440],
+  [1280, 720],
+] as const) {
+  // The longest name of all, once with enough stars for it and once without.
+  for (const stars of [9, 2]) {
+    test(`the shop with ${stars} stars offers one thing with one button at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const boutique = { chandelier: 2, espresso: 1, perfume: 1, handbag: 1, vanity: 1, crown: 1 };
+      await openGame(page, { unlockedStage: 12, stars, totalStarsEarned: 47, boutique });
+      await page.locator('[data-cg-tab="boutique"]').click();
+      await expect(page.locator('.cg-next h2')).toHaveText(/Macaron Bar/);
+      const button = page.locator('.cg-next button');
+      await expect(button).toHaveText(stars === 9 ? /GET IT FOR 4/ : /PLAY STAGE 12/);
+      await page.screenshot({ path: `qa-artifacts/shop-${width}x${height}-${stars}.png` });
+      const out = await page.locator('.cg-next, .cg-next *:not(svg *)').evaluateAll((els) =>
+        els
+          .filter((el) => getComputedStyle(el).display !== 'inline')
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || el.scrollWidth > el.clientWidth + 1;
+          })
+          .map((el) => el.outerHTML.slice(0, 80)),
+      );
+      expect(out).toEqual([]);
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    });
   }
-});
+}

@@ -90,23 +90,13 @@ for (const [width, height] of [
     await page.locator('[data-cg-tab="boutique"]').click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `qa-artifacts/sideways-boutique-${width}x${height}.png` });
-    const shown = await page.evaluate(() => {
-      const box = (el: Element | null): DOMRect => el?.getBoundingClientRect() ?? new DOMRect();
-      const cards = [...document.querySelectorAll('.st-info')].map(box);
-      return [...document.querySelectorAll('.cg-station')].map((st) => {
-        const r = box(st.querySelector('.st-pedestal'));
-        const above = cards.filter((c) => c.left < r.right - 2 && c.right > r.left + 2 && c.bottom > r.top + 1);
-        const end = Math.min(r.bottom, ...above.filter((c) => c.bottom > r.bottom).map((c) => c.top));
-        const start = Math.max(r.top, ...above.filter((c) => c.bottom <= r.bottom).map((c) => c.bottom));
-        return Math.round(end - start);
+    const shown = await page.locator('.st-pedestal').evaluateAll((els) => {
+      const card = document.querySelector('.cg-next')?.getBoundingClientRect().top ?? 0;
+      return els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.round(Math.min(r.bottom, card) - r.top);
       });
     });
-    // The longest name, from the version without winter.
-    const spill = await page.locator('[data-station="espresso"] .st-info b').evaluate((el) => {
-      el.textContent = 'Espresso & Macaron Bar';
-      return el.scrollWidth - el.clientWidth;
-    });
-    expect(spill).toBeLessThanOrEqual(1);
     expect(Math.min(...shown), `picture heights: ${shown.join()}`).toBeGreaterThanOrEqual(40);
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affordableUpgradeCount, cgThemeUnlocked, totalBoutiqueUpgrades } from '../../src/core/cg-boutique';
+import { affordableUpgradeCount, cgThemeUnlocked, nextUpgrade } from '../../src/core/cg-boutique';
 import { cgWaveSpec, initCgGame, stepCg } from '../../src/core/cg-engine';
 import { CG_LAYOUTS, DAILY_LAYOUT } from '../../src/core/cg-layouts';
 import { isTilePlayable } from '../../src/core/layouts';
@@ -72,7 +72,7 @@ describe('CrazyGames Stage Clear, Boutique Makeover & Daily Streak', () => {
     const up = stepCg(g, { type: 'upgradeStation', id: 'espresso' });
     expect(up.fx.some((e) => e.kind === 'upgrade')).toBe(true);
     expect(up.state.save.boutique.espresso).toBe(1);
-    expect(totalBoutiqueUpgrades(up.state.save.boutique)).toBe(1);
+    expect(nextUpgrade(up.state.save.boutique)?.st.id).toBe('chandelier');
     expect(cgThemeUnlocked(up.state.save.boutique, 'rose')).toBe(true);
     expect(up.state.charges.undo).toBe(beforeUndo + 1);
   });

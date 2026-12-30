@@ -55,10 +55,10 @@ for (const told of [true, false]) {
     expect(after).toMatchObject({ tiles: board.tiles, tray: board.tray, modal: board.modal, spec: board.spec });
     expect(after.save).toMatchObject({ stars: 13, muted: true, boutique: { chandelier: 1 } });
     await expect(old.locator('[data-stars]')).toHaveText('13');
-    await buy(old, 'crown');
+    await buy(old, 'espresso');
     await busy.bringToFront();
     await busy.reload();
-    await expect(busy.locator('[data-stars]')).toHaveText('10');
-    expect((await state(busy)).save).toMatchObject({ stars: 10, boutique: { chandelier: 1, crown: 1 } });
+    await expect(busy.locator('[data-stars]')).toHaveText('12');
+    expect((await state(busy)).save).toMatchObject({ stars: 12, boutique: { chandelier: 1, espresso: 1 } });
   });
 }

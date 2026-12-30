@@ -48,7 +48,7 @@ test.describe('standalone build on a phone', () => {
     await page.locator('[data-cg-tab="daily"]').tap();
     await expect(page.locator('.cg-tile')).toHaveCount(48);
     await page.locator('[data-cg-tab="boutique"]').tap();
-    await page.locator('[data-arg="chandelier"]').tap();
+    await page.locator('.cg-next-buy[data-arg="chandelier"]').tap();
     await expect(page.locator('.cg-station.lv-1')).toHaveCount(1);
     expect(problems).toEqual([]);
   });

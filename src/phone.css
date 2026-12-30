@@ -29,27 +29,38 @@ html:not([data-privacy='options']) .phone-privacy .cta-btn {
 .cg-map-view {
   padding-bottom: max(3vh, calc(env(safe-area-inset-bottom) + 12px));
 }
-:is([data-station='espresso'], [data-station='vanity']) {
-  bottom: max(2%, env(safe-area-inset-bottom));
-}
-@media (max-width: 760px) {
-  .cg-room-canvas {
-    padding-bottom: max(2vh, env(safe-area-inset-bottom));
-  }
-}
-/* An upright iPad: the room is tall, so each name plate moves up to the piece it belongs to. */
+/* An upright iPad: the room is tall and narrow, so the pieces are wider than on a computer. */
 @media (min-width: 761px) and (orientation: portrait) {
   .cg-station {
+    width: 32%;
     height: 27%;
   }
   [data-station='chandelier'] {
-    top: 3%;
+    left: 34%;
+    top: 2%;
   }
-  :is([data-station='perfume'], [data-station='handbag']) {
+  [data-station='perfume'] {
+    left: 3%;
     top: 24%;
   }
+  [data-station='handbag'] {
+    right: 3%;
+    top: 24%;
+  }
+  [data-station='espresso'] {
+    left: 2%;
+    bottom: 3%;
+  }
+  [data-station='vanity'] {
+    right: 2%;
+    bottom: 3%;
+  }
   [data-station='crown'] {
-    bottom: 13%;
+    left: 34%;
+    bottom: 20%;
+  }
+  .nx-pic {
+    width: 170px;
   }
 }
 /* A phone with a notch, 801 to 880 high, takes the board of a short phone (see vite.config.ts) but keeps big buttons. */
