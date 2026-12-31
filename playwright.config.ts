@@ -22,7 +22,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --outDir dist-qa --port ${port} --strictPort --host 127.0.0.1`,
     url,
-    reuseExistingServer: true,
+    // Never the server of another copy: its game would be tested instead of this one.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

@@ -1,15 +1,14 @@
-import { affordableUpgradeCount, cgThemeUnlocked } from '../core/cg-boutique';
+import { cgThemeUnlocked } from '../core/cg-boutique';
+import { hardness } from '../core/cg-hard';
 import { CG_LAYOUTS } from '../core/cg-layouts';
-import { liveStreak } from '../core/cg-stage';
+import { dailyPicture } from '../core/cg-navigation';
+import { isNewest, liveStreak } from '../core/cg-stage';
 import type { CgModal, CgState } from '../core/cg-types';
-import { runBarProgress, THEMES } from '../core/meta';
+import { THEMES } from '../core/meta';
 import { ICON } from './icons';
 import { phoneSettings } from './phone-settings';
 import { itemSrc, seasonText } from './season';
-
-function starIcons(n: number): string {
-  return [1, 2, 3].map((i) => `<span class="cg-st${i <= n ? ' lit' : ''}">${ICON.star}</span>`).join('');
-}
+import { renderWinCard, starIcons } from './win-card';
 
 const journeyItems = [
   'latte',
@@ -49,8 +48,13 @@ const journeyItems = [
   'macaron',
   'camera',
 ];
+function stageKind(stage: number, tiles: number): string {
+  const hard = hardness(stage, 'journey');
+  return `<span class="sc-meta${hard === null ? '' : ' hard'}">${hard ?? `${tiles} Tiles`}</span>`;
+}
 export function renderStagesMap(s: CgState): string {
   const dailyDone = s.save.dailyDoneDay === s.today;
+  const daily = dailyPicture(s);
   const tour = Math.floor((s.save.unlockedStage - 1) / CG_LAYOUTS.length) + 1;
   const progress =
     tour > 1
@@ -65,70 +69,53 @@ export function renderStagesMap(s: CgState): string {
     return `<button type="button" class="cg-stage-card${unlocked ? ' open' : ' locked'}${active ? ' current' : ''}" data-act="startStage" data-arg="${num}"${unlocked ? '' : ' disabled'}>
       <img alt="" src="${itemSrc(journeyItems[i] ?? 'crown')}"><span class="sc-num">${unlocked ? `STAGE ${num}` : `${ICON.lock} STAGE ${num}`}</span>
       <b class="sc-name">${seasonText(lay.name).toLowerCase()}</b>
-      <span class="sc-meta">${lay.slots.length} Tiles</span>
+      ${stageKind(num, lay.slots.length)}
       <span class="sc-stars">${starIcons(earned)}</span>
     </button>`;
   }).join('');
   return `<section class="cg-map-view" aria-label="Parisian Journey Map">
     <div class="cg-daily-banner">
-      <img alt="" src="./items/ring.webp"><div><span class="cg-tag-gold">DAILY CHALLENGE · ${s.today}</span><h3>${seasonText('Royal Prism')}</h3><p>48 tiles · ${dailyDone ? 'Reward collected' : '+5 ★ and a free Magnet'} · ${liveStreak(s)} day streak</p></div>
+      <img alt="" src="${itemSrc(journeyItems[CG_LAYOUTS.indexOf(daily)] ?? 'ring')}"><div><span class="cg-tag-gold">DAILY CHALLENGE · ${s.today}</span><h3>${seasonText(daily.name).toLowerCase()}</h3><p>${daily.slots.length} tiles · ${dailyDone ? 'Reward collected' : '+5 ★ and a free Magnet'} · ${liveStreak(s)} day streak</p></div>
       <button type="button" class="cta-btn green cg-daily-go" data-act="startDaily">${ICON.play} ${dailyDone ? 'REPLAY DAILY' : 'PLAY DAILY'}</button>
     </div>
     ${progress}<div class="cg-stage-grid">${cards}</div>
   </section>`;
 }
 
-// What the missing stars would have taken.
-function starRule(stars: number): string {
-  if (stars >= 3) return '';
-  return `<p class="cg-star-rule">${stars < 2 ? 'No Continue: 2 stars.<br>' : ''}End on a combo: 3 stars.</p>`;
+/** Said only when it is close. A full tray holds four kinds or more, so at least four matches are left. */
+function soClose(s: CgState): string | null {
+  const left = s.totalTriples - s.cleared;
+  return left <= 6 && left * 3 <= s.totalTriples ? `ONLY ${left} MATCHES LEFT!` : null;
 }
-
-function renderClearModal(s: CgState, m: Extract<CgModal, { kind: 'clear' }>): string {
-  const canShop = affordableUpgradeCount(s.save.stars, s.save.boutique) > 0;
-  const bonus = m.bonusStars > 0 ? `<span class="cg-bonus-pill">+${m.bonusStars}★ DAILY BONUS + 1 MAGNET!</span>` : '';
-  const shopBtn = canShop
-    ? `<button type="button" class="cta-btn cg-gold-btn" data-act="switchTab" data-arg="boutique">${ICON.star} NEW IN YOUR BOUTIQUE</button>`
-    : '';
-  return `<div class="modal-backdrop"><div class="card cg-clear-card">
-    <div class="pill-tag best">${m.isDaily ? 'GLAMOROUS! DAILY COMPLETE' : `GLAMOROUS! STAGE ${m.stage} CLEAR`}</div>
-    <div class="cg-clear-stars">${starIcons(m.stars)}</div>
-    ${starRule(m.stars)}
-    <h2>${seasonText(m.layoutName).toLowerCase()}</h2>
-    <div class="win-score">+${m.pts.toLocaleString()}</div>
-    <p class="lead">+${m.stars + m.bonusStars}★ · <span data-bank>You have ${s.save.stars}★</span></p>
-    ${bonus}
-    <div class="btn-stack">
-      <button type="button" class="cta-btn green pulse-cta" data-act="nextStage">${ICON.play} ${m.isDaily ? 'CONTINUE JOURNEY' : `PLAY STAGE ${m.stage + 1}`}</button>
-      ${shopBtn}
-    </div>
-  </div></div>`;
+/** What a Continue saves: the wins in a row, the combo, or just the board. */
+function whatStays(s: CgState): string {
+  if (isNewest(s) && s.save.winStreak > 1) return `keep your ${s.save.winStreak} wins in a row`;
+  return s.combo > 1 ? `keep your ×${Math.min(8, s.combo)} streak` : 'play on';
 }
-
 function renderRevive(s: CgState, m: Extract<CgModal, { kind: 'revive' }>, canAd: boolean): string {
-  const bar = runBarProgress(s.score, s.tierIndex, s.runBestStart);
-  const daily = s.mode === 'daily';
-  const name = daily ? 'THE DAILY' : `STAGE ${s.spec.wave}`;
-  const headline = m.beatingBest ? 'NEW RECORD IN PROGRESS!' : `KEEP ${name} GOING?`;
+  const name = s.mode === 'daily' ? 'THE DAILY' : `STAGE ${s.spec.wave}`;
+  const headline = soClose(s) ?? (m.beatingBest ? 'NEW RECORD IN PROGRESS!' : `KEEP ${name} GOING?`);
   const cta = canAd
     ? `<button type="button" class="cta-btn green pulse-cta" data-act="reviveAd">${ICON.adPlay} WATCH AD · CONTINUE</button>`
     : `<button type="button" class="cta-btn green pulse-cta" data-act="reviveFree">CONTINUE</button>`;
   return `<div class="modal-backdrop see-tray"><div class="card">
     <div class="pill-tag warn">TRAY FULL</div>
     <h2>${headline}</h2>
-    <div class="revive-stat"><b>${s.score.toLocaleString()}</b><span>${seasonText(s.spec.layoutName)}</span></div>
-    <div class="mini-meter"><i style="width:${Math.max(12, Math.round(bar.pct))}%"></i></div>
-    <p class="lead">Put 3 tiles back on the board and ${s.combo > 1 ? `keep your ×${Math.min(8, s.combo)} streak` : 'play on'}.</p>
-    <div class="btn-stack">${cta}<button type="button" class="cta-btn ghost" data-act="giveUp">${daily ? 'End Daily' : 'End Stage'}</button></div>
+    <div class="revive-stat"><b>${s.score.toLocaleString()}</b><span>${s.cleared} of ${s.totalTriples} matches</span></div>
+    <div class="mini-meter"><i style="width:${Math.max(8, Math.round((100 * s.cleared) / s.totalTriples))}%"></i></div>
+    <p class="lead">Put 3 tiles back on the board and ${whatStays(s)}.</p>
+    <div class="btn-stack">${cta}<button type="button" class="cta-btn ghost" data-act="restart">${ICON.restart} TRY AGAIN</button></div>
   </div></div>`;
 }
 
 function renderGameOver(s: CgState, m: Extract<CgModal, { kind: 'gameover' }>): string {
+  const close = soClose(s);
   return `<div class="modal-backdrop"><div class="card">
     <div class="pill-tag neutral">${s.mode === 'daily' ? 'DAILY' : 'STAGE'} OVER</div>
+    ${close === null ? '' : `<h2>${close}</h2>`}
     <div class="win-score">${s.score.toLocaleString()}</div>
     <div class="best-row">${ICON.crown}<span>${m.isNewBest ? 'NEW BEST' : 'BEST'} ${s.save.bestScore.toLocaleString()}</span></div>
-    <p class="lead">${seasonText(s.spec.layoutName)} · ${s.save.stars} Boutique ★<br>Your score starts again. Your boosters stay.</p>
+    <p class="lead">${seasonText(s.spec.layoutName)} · ${s.save.stars} Boutique ★<br>${isNewest(s) ? 'Your score and your wins in a row start' : 'Your score starts'} again. Your boosters stay.</p>
     <div class="btn-stack">
       <button type="button" class="cta-btn green" data-act="restart">${ICON.restart} TRY AGAIN</button>
       <button type="button" class="cta-btn ghost" data-act="switchTab" data-arg="map">STAGE SELECT</button>
@@ -171,7 +158,7 @@ function renderPause(s: CgState): string {
 }
 
 export function renderCgModal(s: CgState, canAd: boolean): string {
-  if (s.modal.kind === 'clear') return renderClearModal(s, s.modal);
+  if (s.modal.kind === 'clear') return renderWinCard(s, s.modal);
   if (s.modal.kind === 'revive') return renderRevive(s, s.modal, canAd);
   if (s.modal.kind === 'gameover') return renderGameOver(s, s.modal);
   if (s.modal.kind === 'pause') return renderPause(s);

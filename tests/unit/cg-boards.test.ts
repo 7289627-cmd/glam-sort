@@ -28,6 +28,7 @@ function finish(s: CgState): CgState {
 // One match made and one tile waiting in the tray.
 const midStage = (n = 4): CgState =>
   pickOne(run(initCgGame({ ...defaultCgSave(), unlockedStage: n }, DAY), { type: 'tick', dt: 0.1 }, magnet));
+const OVER = { kind: 'gameover', isNewBest: false, toBest: 0 } as const;
 const same = (a: CgState, b: CgState): void => {
   for (const key of ['mode', 'spec', 'tiles', 'tray', 'score', 'cleared', 'charges', 'revivesLeft'] as const)
     expect(a[key], key).toEqual(b[key]);
@@ -53,7 +54,7 @@ describe('a board in progress is never thrown away without being asked', () => {
     same(run(today, play, daily), today);
     // Four boosters won in the daily for its score, and the daily's own Magnet, come along.
     same(run(finish(today), { type: 'nextStage' }), { ...journey, charges: { undo: 3, magnet: 5, shuffle: 3 } });
-    same(run(today, { type: 'giveUp' }, map), journey);
+    same(run({ ...today, modal: OVER }, map), journey);
   });
 
   it('starts fresh on another stage, a finished stage, a game over and a new day', () => {
@@ -64,7 +65,7 @@ describe('a board in progress is never thrown away without being asked', () => {
     };
     fresh(run(journey, stage(3)));
     fresh(run(finish(journey), stage(4)));
-    fresh(run(journey, { type: 'giveUp' }, stage(4)));
+    fresh(run({ ...journey, modal: OVER }, stage(4)));
     fresh(run(finish(run(journey, daily)), daily));
     fresh(run(journey, daily, magnet, { type: 'startDaily', dayKey: '2026-12-25' }));
   });
@@ -102,7 +103,9 @@ it('shows the daily streak only while it is alive, and leaves the save alone', (
     ['2026-12-24', '2026-12-24', 6],
     ['2026-12-23', '2026-12-24', 6],
     ['2026-12-31', '2027-01-01', 6],
-    ['2026-12-22', '2026-12-24', 0],
+    ['2026-12-22', '2026-12-24', 6],
+    ['2026-12-31', '2027-01-02', 6],
+    ['2026-12-21', '2026-12-24', 0],
   ] as const) {
     const s = initCgGame({ ...defaultCgSave(), dailyDoneDay, dailyStreak: 6 }, today);
     expect(renderStagesMap(s), `${dailyDoneDay} seen on ${today}`).toContain(`· ${shown} day streak`);

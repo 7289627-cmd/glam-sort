@@ -149,6 +149,11 @@
   color: var(--gold);
   letter-spacing: 0.14em;
 }
+.hard-stage .cg-stage-pill span {
+  color: #ff9db8;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
 .cg-stage-pill i {
   grid-row: 1;
   grid-column: 2;
@@ -910,6 +915,25 @@
     gap: 3px;
     padding-left: 5px;
     font-size: 11px;
+  }
+}
+/* On narrow phones "SUPER HARD 18" and its count, and the button that leads to it, stay on one line. */
+@media (max-width: 385px) and (max-aspect-ratio: 11/10) {
+  .cg-stage-pill {
+    column-gap: 5px;
+    font-size: 10px;
+  }
+  .hard-stage .cg-stage-pill span {
+    letter-spacing: 0;
+  }
+  .cg-stage-pill i {
+    padding-left: 5px;
+    white-space: nowrap;
+  }
+  .cg-root .cg-clear-card .cta-btn {
+    padding-inline: 6px;
+    font-size: clamp(13px, 4vw, 15px);
+    letter-spacing: 0;
   }
 }
 /* A phone held sideways has little height, so the boosters grow wider instead of taller. */

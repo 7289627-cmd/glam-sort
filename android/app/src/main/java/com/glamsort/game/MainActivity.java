@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AgeCheckPlugin.class);
+        registerPlugin(BuzzPlugin.class);
         super.onCreate(savedInstanceState);
         // The phone's own text size would enlarge every word inside the fixed board and cut names off.
         if (getBridge() != null) getBridge().getWebView().getSettings().setTextZoom(100);

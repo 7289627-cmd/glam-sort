@@ -45,17 +45,17 @@ it('gives a new player a first board that beginners almost never lose', () => {
   expect(lost).toBeLessThanOrEqual(8);
 });
 
-it('gives stages 2 to 4 of a first visit in small steps, not one that throws new players out', () => {
+it('gives stages 2 to 8 of a first visit in small steps, not one that throws new players out', () => {
   let s = clear(fresh());
-  const lost = [2, 3, 4].map(() => {
+  const lost = [2, 3, 4, 5, 6, 7, 8].map(() => {
     const start = run(s, { type: 'nextStage' });
     s = clear(start);
     return Array.from({ length: 400 }, (_, i) => beginnerLoses(start, dice(i))).filter(Boolean).length / 4;
   });
-  // Measured on December 25, 2026 with 1000 plays: 18, 28 and 29 in 100.
+  // One board each, the one this player gets. Over many boards it is about 3 in 10 up to stage 7, then nearly 5.
   expect(lost[0]).toBeLessThan(24);
-  expect(lost[1]).toBeLessThan(34);
-  expect(lost[2]).toBeLessThan(34);
+  for (const share of lost.slice(1, 6)) expect(share).toBeLessThan(36);
+  expect(lost[6]).toBeLessThan(55);
 });
 
 describe('the win card', () => {

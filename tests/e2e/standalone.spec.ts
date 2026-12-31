@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { dailyTiles } from './finger';
 
 // The real standalone build (what itch.io gets), served from a subfolder. It has no QA hooks.
 const PAGE = '/itch/index.html';
@@ -46,7 +47,7 @@ test.describe('standalone build on a phone', () => {
     await page.locator('[data-cg-tab="map"]').tap();
     await expect(page.locator('.cg-stage-card.open')).toHaveCount(2);
     await page.locator('[data-cg-tab="daily"]').tap();
-    await expect(page.locator('.cg-tile')).toHaveCount(48);
+    await expect(page.locator('.cg-tile')).toHaveCount(dailyTiles());
     await page.locator('[data-cg-tab="boutique"]').tap();
     await page.locator('.cg-next-buy[data-arg="chandelier"]').tap();
     await expect(page.locator('.cg-station.lv-1')).toHaveCount(1);

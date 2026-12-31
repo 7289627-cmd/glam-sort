@@ -146,7 +146,7 @@ export const CG_LAYOUTS: readonly LayoutDef[] = [...CG_LAYOUTS_PART_A, ...CG_LAY
 
 export const DAILY_LAYOUT: LayoutDef = {
   id: 'daily-prism',
-  name: 'DAILY ROYAL PRISM',
+  name: 'ROYAL PRISM',
   cols: 8,
   rows: 4,
   // 28 + 14 + 6 = 48 tiles (16 triples)
@@ -168,6 +168,23 @@ export const cgEarlierLayout = (stage: number): LayoutDef => {
   const first = ((stage - 1) % 18) + 1;
   return CG_LAYOUTS_BEFORE[first] ?? cgLayoutForStage(first);
 };
+
+const DAILY_PICTURES: readonly LayoutDef[] = [
+  DAILY_LAYOUT,
+  ...['heart', 'terrace', 'ring', 'gift', 'moon', 'tiara', 'handbag', 'flake', 'mask', 'parfum', 'cocoa'].flatMap(
+    (id) => CG_LAYOUTS.filter((l) => l.id === id),
+  ),
+];
+/** Days since a fixed day long ago. March comes first, so that a leap day is the last day of its year. */
+function dayNumber(dayKey: string): number {
+  const month = (Number(dayKey.slice(5, 7)) + 9) % 12;
+  const year = Number(dayKey.slice(0, 4)) - Number(month >= 10);
+  const leapDays = Math.floor(year / 4) - Math.floor(year / 100) + Math.floor(year / 400);
+  return 365 * year + leapDays + Math.floor((153 * month + 2) / 5) + Number(dayKey.slice(8));
+}
+/** Another picture every day, twelve in turn. Until December 2026 it was always the first. */
+export const dailyLayout = (dayKey: string): LayoutDef =>
+  DAILY_PICTURES[dayNumber(dayKey) % DAILY_PICTURES.length] ?? DAILY_LAYOUT;
 
 export function dailySeedFromKey(dayKey: string): number {
   let h = 2166136261;

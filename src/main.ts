@@ -128,8 +128,8 @@ function triggerBooster(arg: string, byKey = false): void {
   const id = asBooster(arg);
   if (id === null || !isActivePlay(state)) return;
   const works = (): boolean => step(state, { type: 'booster', id, free: true }).fx.length > 0;
-  const spend = (): void => dispatch({ type: 'booster', id });
-  pressBooster({ id, left: state.charges[id], works, byKey, spend, send: dispatch, freeIfNone: true });
+  const ad = { board: () => `${state.spec.wave}:${state.save.runs}`, spend: () => dispatch({ type: 'booster', id }) };
+  pressBooster({ id, left: state.charges[id], works, byKey, ...ad, send: dispatch, freeIfNone: true });
 }
 
 const UI_ACT: Readonly<Record<string, (el: HTMLElement) => void>> = {

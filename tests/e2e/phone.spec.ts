@@ -86,7 +86,9 @@ test('Without a network the game plays on, with free revives and no ads', async 
   expect(await count(page, 'initialize')).toBe(0);
 });
 
-test('Between-stage ads: none after stage 1, then at most one every 150 seconds, never a banner', async ({ page }) => {
+test('Between-stage ads: none before stage 5 is cleared, then at most one every 150 seconds, never a banner', async ({
+  page,
+}) => {
   await openPhone(page);
   await adsReady(page);
   const next = async (): Promise<number> => {
@@ -101,9 +103,8 @@ test('Between-stage ads: none after stage 1, then at most one every 150 seconds,
     await page.clock.setFixedTime(now);
     await send(page, { type: 'tick', dt: seconds });
   };
-  expect(await next(), 'after stage 1').toBe(0);
-  expect(await next(), 'after stage 2').toBe(1);
-  expect(await next(), 'right after an ad').toBe(1);
+  for (const stage of [1, 2, 3, 4]) expect(await next(), `after stage ${stage}`).toBe(0);
+  expect(await next(), 'after stage 5').toBe(1);
   await wait(140);
   expect(await next(), 'before 150 seconds').toBe(1);
   await wait(150);

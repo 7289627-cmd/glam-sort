@@ -7,6 +7,7 @@
 }
 .cg-daily-banner h3 {
   font: var(--display);
+  text-transform: capitalize;
 }
 .cg-daily-banner p {
   font-weight: 700;
@@ -309,6 +310,14 @@
   font-size: 11px;
   order: 3;
 }
+.sc-meta.hard {
+  color: #b3134f;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.cg-stage-card.current .sc-meta.hard {
+  color: #ffe27a;
+}
 .sc-stars {
   order: 4;
   padding-bottom: 4px;
@@ -386,12 +395,6 @@
   border-color: #dcac9f;
   box-shadow: 0 4px #c28985;
 }
-.cg-gold-btn {
-  background: linear-gradient(#ffe283, #ffa92a);
-  border: 2px solid #dc8021;
-  color: #571a26;
-  box-shadow: 0 4px #b95e2c;
-}
 .cg-clear-stars {
   display: flex;
   align-items: center;
@@ -415,10 +418,51 @@
 .cg-clear-stars svg {
   display: none;
 }
+.cg-clear-card .cg-win-piece {
+  width: clamp(104px, 21vh, 190px);
+  align-self: center;
+}
+/* It lights up when it is yours. */
+.cg-win-piece.own {
+  background: radial-gradient(ellipse closest-side, #fff3a8, #ffe48999 60%, transparent);
+  animation: piece-lit 0.45s ease-out;
+}
+@keyframes piece-lit {
+  from {
+    scale: 0.82;
+    filter: brightness(1.7);
+  }
+}
+.cg-clear-card .nx-gift {
+  justify-content: center;
+  margin: 0;
+}
 .cg-bonus-pill {
   font-weight: 900;
   font-size: 12px;
   color: #9f1754;
+}
+.cg-win-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 800;
+}
+.cg-win-row i {
+  width: 13px;
+  height: 13px;
+  border: 2px solid #b3134f;
+  border-radius: 50%;
+}
+.cg-win-row i.lit {
+  background: #e31859;
+}
+.cg-win-row img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 @media (max-height: 580px) {
   .cg-root .card {
@@ -435,7 +479,7 @@
   .cg-map-view {
     padding-inline: 5vw;
   }
-  .sc-meta {
+  .sc-meta:not(.hard) {
     display: none;
   }
 }
@@ -550,18 +594,9 @@
   padding-inline: 6px;
   font-size: 13px;
 }
-.cg-root .cg-gold-btn {
-  font-size: 14px;
-}
 .cg-root .card .lead {
   color: #71374b;
   text-wrap: balance;
-}
-@media (max-width: 400px) {
-  .cg-root .cg-gold-btn {
-    font-size: 12px;
-    padding-inline: 5px;
-  }
 }
 /* Three palettes side by side with their words, and the question on the losing card on one line. */
 @media (max-width: 400px) {

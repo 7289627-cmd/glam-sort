@@ -3,7 +3,16 @@ import { ensureCgPlayable, revealCgMystery, runCgBooster, shatterCgIce } from '.
 import { BOUTIQUE_STATIONS, cgThemeUnlocked, nextUpgradeCost, nextUpgradeReward } from './cg-boutique';
 import type { StationId } from './cg-boutique';
 import { adoptSave } from './cg-join';
-import { again, buildClearSave, cgWaveSpec, loadCgBoard, lostModal, makeFailModal, winBooster } from './cg-stage';
+import {
+  again,
+  buildClearSave,
+  cgWaveSpec,
+  endLost,
+  loadCgBoard,
+  makeFailModal,
+  streakNow,
+  winBooster,
+} from './cg-stage';
 import type { CgAction, CgFxEvent, CgSave, CgState, CgStepResult } from './cg-types';
 import { COMBO_WINDOW, TRAY_MAX } from './engine';
 import { isTilePlayable } from './layouts';
@@ -56,7 +65,9 @@ function handleStageClear(s: CgState, fx: CgFxEvent[]): CgStepResult {
   const isDaily = s.mode === 'daily';
   const bonusStars = paysDaily(scored) ? 5 : 0;
   const save = buildClearSave(scored, stars, bonusStars);
-  const charges = bonusStars > 0 ? { ...scored.charges, magnet: scored.charges.magnet + 1 } : scored.charges;
+  const more = (id: BoosterId): number => scored.charges[id] + save.bonus[id] - scored.save.bonus[id];
+  const charges = { undo: more('undo'), magnet: more('magnet'), shuffle: more('shuffle') };
+  const streak = streakNow(scored);
   fx.push({ kind: 'waveClear', wave: s.spec.wave, pts, stars: stars + bonusStars });
   const modal: CgState['modal'] = {
     kind: 'clear',
@@ -66,6 +77,7 @@ function handleStageClear(s: CgState, fx: CgFxEvent[]): CgStepResult {
     stars,
     bonusStars,
     isDaily,
+    ...(streak === undefined ? {} : { streak }),
   };
   return stay({ ...scored, save, charges, modal, pendingClear: true }, fx);
 }
@@ -85,18 +97,18 @@ function resolveCgMatch(s: CgState, kind: ItemKind, slots: readonly number[], fx
     idleSec: 0,
   };
   const next = applyScoreRewards(base, s.score + pts, fx);
-  fx.push({ kind: 'pop', item: kind, slots, combo, pts });
+  fx.push({ kind: 'pop', item: kind, slots, combo, pts, last: next.totalTriples - next.cleared === 1 });
   if (next.tiles.length === 0 && next.tray.length === 0) return handleStageClear(next, fx);
   return stay(next, fx);
 }
 
+const loseOrAsk = (s: CgState): CgState => (s.revivesLeft > 0 ? { ...s, modal: makeFailModal(s) } : endLost(s));
 function finalizeCgPick(next: CgState, fx: CgFxEvent[]): CgStepResult {
   const triple = findTriple(next.tray);
   if (triple) return resolveCgMatch(next, triple[0], triple[1], fx);
   const safe = ensureCgPlayable(next.tiles, fx);
   const updated = safe === next.tiles ? next : { ...next, tiles: safe };
-  if (updated.tray.length >= TRAY_MAX)
-    return stay({ ...updated, modal: makeFailModal(updated) }, [...fx, { kind: 'fail' }]);
+  if (updated.tray.length >= TRAY_MAX) return stay(loseOrAsk(updated), [...fx, { kind: 'fail' }]);
   if (updated.tray.length === TRAY_MAX - 1) fx.push({ kind: 'warn' });
   return stay(updated, fx);
 }
@@ -141,12 +153,13 @@ function handleBooster(s: CgState, id: BoosterId, free: boolean): CgStepResult {
   };
 }
 
-function handleUpgrade(s: CgState, id: StationId): CgStepResult {
+/** The price is the one on the button. Bought in another tab meanwhile? Then the next level costs more: ask again. */
+function handleUpgrade(s: CgState, id: StationId, price?: number): CgStepResult {
   const st = BOUTIQUE_STATIONS.find((x) => x.id === id);
   if (!st) return stay(s);
   const cur = s.save.boutique[id];
   const cost = nextUpgradeCost(st, cur);
-  if (cost === null || s.save.stars < cost) return stay(s);
+  if (cost === null || s.save.stars < cost || (price ?? cost) !== cost) return stay(s);
   const reward = nextUpgradeReward(st, cur);
   const nextLv = cur + 1;
   const save: CgSave = {
@@ -156,7 +169,8 @@ function handleUpgrade(s: CgState, id: StationId): CgStepResult {
     boutique: { ...s.save.boutique, [id]: nextLv },
     theme: nextLv === 1 ? st.theme : s.save.theme,
   };
-  return stay({ ...s, save, charges: { ...s.charges, [reward]: s.charges[reward] + 1 } }, [
+  const modal: CgState['modal'] = s.modal.kind === 'clear' ? { ...s.modal, bought: id } : s.modal;
+  return stay({ ...s, save, modal, charges: { ...s.charges, [reward]: s.charges[reward] + 1 } }, [
     { kind: 'upgrade', stationId: id, tier: nextLv, booster: reward },
   ]);
 }
@@ -192,9 +206,8 @@ const CG_HANDLERS: Readonly<Record<CgAction['type'], (s: CgState, a: CgAction) =
   refreshDay: (s, a) => (a.type === 'refreshDay' ? stay({ ...s, today: a.dayKey }) : stay(s)),
   startDaily: (s, a) => (a.type === 'startDaily' ? startDaily(s, a.dayKey ?? s.today) : stay(s)),
   switchTab: (s, a) => (a.type === 'switchTab' ? switchTab(s, a.tab) : stay(s)),
-  upgradeStation: (s, a) => (a.type === 'upgradeStation' ? handleUpgrade(s, a.id) : stay(s)),
+  upgradeStation: (s, a) => (a.type === 'upgradeStation' ? handleUpgrade(s, a.id, a.price) : stay(s)),
   revive: (s) => handleRevive(s),
-  giveUp: (s) => stay({ ...s, modal: lostModal(s) }),
   restart: (s) => stay(again(s)),
   openModal: (s, a) => (a.type === 'openModal' ? togglePause(s, a.kind) : stay(s)),
   selectTheme: (s, a) =>

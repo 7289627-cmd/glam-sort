@@ -195,12 +195,19 @@ function portalAd(kind: AdKind, hooks: AdHooks): Promise<AdOutcome> {
   });
 }
 
+/** In the apps, a reward asked for while the ad between two stages is still on its way comes as if there was no ad. */
+function refusal(kind: AdKind): AdOutcome | null {
+  if (inFlight) return mobileMod && kind === 'rewarded' ? 'unavailable' : 'disabled';
+  return !adsOn() || status !== 'ready' || adblock ? 'disabled' : null;
+}
+
 export async function requestAd(
   kind: AdKind,
   onState: AdHooks['onState'],
   more: Omit<AdHooks, 'onState'> = {},
 ): Promise<AdOutcome> {
-  if (inFlight || !adsOn() || status !== 'ready' || adblock) return 'disabled';
+  const no = refusal(kind);
+  if (no !== null) return no;
   inFlight = true;
   log.push(`ad:${kind}`);
   try {

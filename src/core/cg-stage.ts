@@ -1,4 +1,5 @@
-import { cgLayoutForStage, DAILY_LAYOUT, dailySeedFromKey } from './cg-layouts';
+import { hardDeal } from './cg-hard';
+import { cgLayoutForStage, dailyLayout, dailySeedFromKey } from './cg-layouts';
 import type { CgMode, CgSave, CgState } from './cg-types';
 import { isTilePlayable } from './layouts';
 import type { LayoutDef } from './layouts';
@@ -11,20 +12,25 @@ const each = (count: (id: BoosterId) => number): Charges => ({
   shuffle: count('shuffle'),
 });
 const START = 2;
-/** Stage 4 has two kinds fewer than its turn would be: with 10 a beginner lost it 4 times in 10, twice as often as stage 2. */
-const FIRST_KINDS: Readonly<Partial<Record<number, number>>> = { 1: 6, 4: 8 };
+/** Fewer kinds than their turn would be. A beginner loses stages 2 to 7 about 3 times in 10, stage 8 nearly 5 and the next
+ * ones 5 to 6 times. Until December 2026 it was 5 to 6 times from stage 5 on. */
+const FIRST_KINDS: Readonly<Partial<Record<number, number>>> = { 1: 6, 4: 8, 5: 6, 6: 7, 7: 7, 8: 9 };
+/** Measured on December 30, 2026: a beginner loses the twelve pictures 35 to 52 times in 100, as the one before them. */
+const DAILY_MIX = [8, 8, 6] as const;
 
 function specCounts(w: number, mode: CgMode, layout: LayoutDef): readonly [number, number, number] {
-  if (mode === 'daily') return [12, 8, 6];
-  if (layout.mix) return layout.mix;
-  const kinds = FIRST_KINDS[w] ?? Math.min(ITEM_POOL.length, 6 + Math.floor(w * 1.1));
+  if (mode === 'daily') return DAILY_MIX;
+  const kinds = FIRST_KINDS[w] ?? layout.mix?.[0] ?? Math.min(ITEM_POOL.length, 6 + Math.floor(w * 1.1));
+  if (layout.mix) return [kinds, layout.mix[1], layout.mix[2]];
   const mystery = w <= 1 ? 0 : Math.min(14, 3 + w);
   const ice = w <= 2 ? 0 : Math.min(10, 1 + w);
   return [kinds, mystery, ice];
 }
 
-export const cgWaveSpec = (stage: number, mode: CgMode): WaveSpec =>
-  cgSpecOn(mode === 'daily' ? DAILY_LAYOUT : cgLayoutForStage(stage), stage, mode);
+export const cgLayoutFor = (stage: number, mode: CgMode, dayKey: string): LayoutDef =>
+  mode === 'daily' ? dailyLayout(dayKey) : cgLayoutForStage(stage);
+export const cgWaveSpec = (stage: number, mode: CgMode, dayKey = ''): WaveSpec =>
+  cgSpecOn(cgLayoutFor(stage, mode, dayKey), stage, mode);
 
 export function cgSpecOn(layout: LayoutDef, stage: number, mode: CgMode): WaveSpec {
   const w = Math.max(1, Math.floor(stage));
@@ -56,17 +62,23 @@ function dealWithStart(layout: LayoutDef, spec: WaveSpec, seed: number): Deal {
   return deal;
 }
 
+function dealFor(layout: LayoutDef, spec: WaveSpec, seed: number, opts: LoadCgOpts): Deal {
+  if (layout.mix || opts.mode === 'daily') return dealWithStart(layout, spec, seed);
+  return buildBoardFromLayout(layout.slots, spec, seed, opts.stage === 1);
+}
+
 export type LoadCgOpts = Readonly<{ stage: number; mode: CgMode; dayKey: string; seed: number }>;
 
 export function loadCgBoard(save: CgSave, opts: LoadCgOpts): CgState {
-  const spec = cgWaveSpec(opts.stage, opts.mode);
-  const layout = opts.mode === 'daily' ? DAILY_LAYOUT : cgLayoutForStage(opts.stage);
+  const layout = cgLayoutFor(opts.stage, opts.mode, opts.dayKey);
+  const spec = cgSpecOn(layout, opts.stage, opts.mode);
   const rawSeed = opts.mode === 'daily' ? dailySeedFromKey(opts.dayKey) : (opts.seed ^ (opts.stage * 2654435761)) >>> 0;
   const seed = rawSeed > 0 ? rawSeed : 1;
-  const pinLatte = opts.mode === 'journey' && opts.stage === 1;
-  const [tiles, s1, nextUid] = layout.mix
-    ? dealWithStart(layout, spec, seed)
-    : buildBoardFromLayout(layout.slots, spec, seed, pinLatte);
+  // Stages that are hard on purpose have their own deals.
+  const lost = opts.stage === save.unlockedStage ? save.losses : 0;
+  const hard = opts.mode === 'journey' ? hardDeal(opts.stage, seed, lost) : null;
+  const [tiles, s1, nextUid] =
+    hard === null ? dealFor(layout, spec, seed, opts) : buildBoardFromLayout(layout.slots, spec, hard, false);
   return {
     save,
     mode: opts.mode,
@@ -134,8 +146,18 @@ export const startOver = (board: CgState, left: CgState): CgState =>
     left.tierIndex,
   );
 
-/** The same stage or daily again from the start. */
-export function again(s: CgState): CgState {
+/** Only the newest stage counts for the win streak. A stage played again for fun can't break it or feed it. */
+export const isNewest = (s: CgState): boolean => s.mode === 'journey' && s.spec.wave === s.save.unlockedStage;
+
+/** The try is over and lost. */
+export function endLost(s: CgState): CgState {
+  const save = isNewest(s) ? { ...s.save, winStreak: 0, losses: s.save.losses + 1 } : s.save;
+  return { ...s, save, modal: lostModal(s) };
+}
+
+/** The same stage or daily again from the start. On the first losing card that ends the try. */
+export function again(now: CgState): CgState {
+  const s = now.modal.kind === 'revive' ? endLost(now) : now;
   const at = { stage: s.spec.wave, mode: s.mode, dayKey: s.dayKey, seed: (s.seed + 7919) >>> 0 };
   const board = loadCgBoard({ ...s.save, runs: s.save.runs + 1 }, at);
   const next = s.modal.kind === 'gameover' ? tryAgain(board, s) : startOver(board, s);
@@ -157,26 +179,49 @@ function yesterdayUtc(key: string): string {
   return [String(y).padStart(4, '0'), String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
 }
 
-// The streak today's daily can still extend, or already has. A missed day ends it.
+/** One missed day is forgiven, two in a row end a daily streak. */
+const reaches = (done: string, day: string): boolean =>
+  [yesterdayUtc(day), yesterdayUtc(yesterdayUtc(day))].includes(done);
+// The streak today's daily can still extend, or already has.
 export const liveStreak = (s: CgState): number =>
-  [s.today, yesterdayUtc(s.today)].includes(s.save.dailyDoneDay) ? s.save.dailyStreak : 0;
+  s.save.dailyDoneDay === s.today || reaches(s.save.dailyDoneDay, s.today) ? s.save.dailyStreak : 0;
 
-export function buildClearSave(s: CgState, stars: number, bonusStars: number): CgSave {
-  const streak = s.save.dailyDoneDay === yesterdayUtc(s.dayKey) ? s.save.dailyStreak + 1 : 1;
-  const isDaily = s.mode === 'daily';
+/** Every third new stage in a row brings a booster, each kind in its turn. */
+const STREAK_GIFTS = ['magnet', 'shuffle', 'undo'] as const;
+export const nextGift = (streak: number): BoosterId => STREAK_GIFTS[Math.floor(streak / 3) % 3] ?? 'magnet';
+export const giftAt = (streak: number): BoosterId | null =>
+  streak > 0 && streak % 3 === 0 ? nextGift(streak - 1) : null;
+/** The win streak with this stage in it, or nothing if the stage does not count. */
+export const streakNow = (s: CgState): number | undefined => (isNewest(s) ? s.save.winStreak + 1 : undefined);
+
+function boostersWon(s: CgState, bonusStars: number): Charges {
+  const gift = giftAt(streakNow(s) ?? 0);
+  return each((id) => s.save.bonus[id] + Number(id === gift) + Number(id === 'magnet' && bonusStars > 0));
+}
+
+type DailyPart = Pick<CgSave, 'dailyDoneDay' | 'dailyStreak' | 'dailyBest'>;
+function dailyWon({ save, dayKey }: CgState): DailyPart {
+  const streak = reaches(save.dailyDoneDay, dayKey) ? save.dailyStreak + 1 : 1;
+  return { dailyDoneDay: dayKey, dailyStreak: streak, dailyBest: Math.max(save.dailyBest, streak) };
+}
+function stageWon(s: CgState, stars: number): Partial<CgSave> {
   const key = String(s.spec.wave);
-  const bestForStage = Math.max(s.save.stageStars[key] ?? 0, stars);
+  const best = Math.max(s.save.stageStars[key] ?? 0, stars);
+  const row = streakNow(s);
   return {
-    ...s.save,
-    unlockedStage: isDaily ? s.save.unlockedStage : Math.max(s.save.unlockedStage, s.spec.wave + 1),
-    stageStars: isDaily ? s.save.stageStars : { ...s.save.stageStars, [key]: bestForStage },
-    stars: s.save.stars + stars + bonusStars,
-    totalStarsEarned: s.save.totalStarsEarned + stars + bonusStars,
-    dailyDoneDay: bonusStars > 0 ? s.dayKey : s.save.dailyDoneDay,
-    bonus: bonusStars > 0 ? { ...s.save.bonus, magnet: s.save.bonus.magnet + 1 } : s.save.bonus,
-    dailyStreak: bonusStars > 0 ? streak : s.save.dailyStreak,
+    unlockedStage: Math.max(s.save.unlockedStage, s.spec.wave + 1),
+    stageStars: { ...s.save.stageStars, [key]: best },
+    ...(row === undefined ? {} : { winStreak: row, losses: 0 }),
   };
 }
+export const buildClearSave = (s: CgState, stars: number, bonusStars: number): CgSave => ({
+  ...s.save,
+  ...(s.mode === 'daily' ? {} : stageWon(s, stars)),
+  ...(bonusStars > 0 ? dailyWon(s) : {}),
+  stars: s.save.stars + stars + bonusStars,
+  totalStarsEarned: s.save.totalStarsEarned + stars + bonusStars,
+  bonus: boostersWon(s, bonusStars),
+});
 
 export const lostModal = (s: CgState): CgState['modal'] => ({
   kind: 'gameover',

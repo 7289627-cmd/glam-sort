@@ -1,9 +1,11 @@
 import { ITEM_POOL } from '../core/levels';
+import type { CgFxEvent } from '../core/cg-types';
 import type { FxEvent, ItemKind } from '../core/types';
 import { drawTileCard, drawFlight, drawFoil, reduced } from './flight';
 import * as amb from './ambient';
 import type { Flyer } from './flight';
 import { itemSrc } from './season';
+import { lineFor, quietWord } from './voice';
 type Slam = { img: HTMLImageElement; x0: number; y0: number; tx: number; ty: number; t: number; dur: number };
 type Spark = {
   x: number;
@@ -21,8 +23,6 @@ type Spark = {
 type Pt = readonly [number, number];
 const COLORS = ['#ff3b7f', '#ffd166', '#fff1af', '#54e6d6', '#ff95bd', '#ffffff'] as const;
 const ICE_COLORS = ['#e0f7ff', '#7dd3fc', '#38bdf8', '#ffffff'] as const;
-// The third, fifth and seventh in a row are also said, see voice.ts.
-const CALLOUTS = ['CUTE!', 'CHIC!', 'FABULOUS!', 'GORGEOUS!', 'OOH LA LA!', 'MAGNIFIQUE!'] as const;
 let cvs: HTMLCanvasElement | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
 let vw = 0;
@@ -98,7 +98,7 @@ function emitPop(ev: Extract<FxEvent, { kind: 'pop' }>): void {
   const col = ev.combo >= 2 ? '#ffd166' : '#ff5e96';
   amb.addRing(mid[0], mid[1], ev.combo >= 2 ? 150 : 105, col);
   burstAt(mid, ev.combo >= 2 ? 22 : 16, ev.combo >= 2 ? 320 : 235);
-  const text = CALLOUTS[Math.min(CALLOUTS.length - 1, Math.max(0, ev.combo - 1))] ?? 'CUTE!';
+  const text = lineFor(ev)?.text ?? quietWord(ev.combo);
   amb.setBanner({ text, sub: `+${ev.pts}`, x: mid[0], y: mid[1] - 34, t: 0, dur: 0.92, col, big: ev.combo >= 2 });
 }
 function emitTileBursts(uids: readonly number[], ringCol: string, palette: readonly string[]): void {
@@ -109,12 +109,10 @@ function emitTileBursts(uids: readonly number[], ringCol: string, palette: reado
     burstAt(pt, 12, 195, palette);
   }
 }
-function bannerRank(text: string): number {
-  if (text === 'GLAMOROUS!') return 3;
-  return text === 'NEW BEST!' ? 2 : 1;
-}
-function bigBanner(text: string, sub: string, yPct: number, col: string): void {
-  amb.setBanner({ text, sub, x: vw / 2, y: vh * yPct, t: 0, dur: 1.18, col, big: true, priority: bannerRank(text) });
+type Words = readonly [text: string, sub: string];
+/** The higher rank stays when two come together: a cleared stage, then a new best, then a gift. */
+function bigBanner([text, sub]: Words, yPct: number, col: string, priority = 1): void {
+  amb.setBanner({ text, sub, x: vw / 2, y: vh * yPct, t: 0, dur: 1.18, col, big: true, priority });
 }
 const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>> = {
   fly: (ev) => {
@@ -139,24 +137,20 @@ const FX_EMIT: Readonly<Partial<Record<FxEvent['kind'], (ev: FxEvent) => void>>>
     const pt: Pt = centerOf('[data-cg-fever], [data-run-bar]') ?? [vw / 2, vh * 0.16];
     amb.addRing(pt[0], pt[1], 130, '#ffd166');
     burstAt(pt, 24, 260);
-    bigBanner(`${ev.tier} TIER!`, `+1 ${ev.booster.toUpperCase()}`, 0.28, '#ffd166');
+    bigBanner([`${ev.tier} TIER!`, `+1 ${ev.booster.toUpperCase()}`], 0.28, '#ffd166');
   },
-  newBest: () => {
+  newBest: (ev) => {
     burstAt([vw * 0.3, vh * 0.25], 28, 320);
     burstAt([vw * 0.7, vh * 0.25], 28, 320);
-    bigBanner('NEW BEST!', 'KEEP GOING!', 0.32, '#ffe066');
+    bigBanner([lineFor(ev)?.text ?? 'NEW BEST!', 'KEEP GOING!'], 0.32, '#ffe066', 2);
   },
   waveClear: (ev) => {
     if (ev.kind !== 'waveClear') return;
     burstAt([vw * 0.28, vh * 0.42], 26, 310);
     burstAt([vw * 0.72, vh * 0.42], 26, 310);
-    bigBanner('GLAMOROUS!', `STAGE ${ev.wave} CLEAR · +${ev.stars}★`, 0.42, '#4ade80');
+    bigBanner([lineFor(ev)?.text ?? 'GLAMOROUS!', `STAGE ${ev.wave} CLEAR · +${ev.stars}★`], 0.42, '#4ade80', 3);
   },
-  fail: () => {
-    flyers = [];
-    slams = [];
-    amb.clearBanners();
-  },
+  fail: () => resetFx(),
 };
 export function emitTileSparkle(tileUid: number): void {
   const pt = centerOf(`[data-tile="${tileUid}"]`);
@@ -164,16 +158,17 @@ export function emitTileSparkle(tileUid: number): void {
   amb.addTrailGlint(pt[0] - 14, pt[1] - 16);
   amb.addTrailGlint(pt[0] + 16, pt[1] - 8);
 }
-export function emitUpgradeFx(stationId: string, booster: string): void {
-  const pt: Pt = centerOf(`[data-station="${stationId}"]`) ?? [vw / 2, vh * 0.48];
+export function emitUpgradeFx(ev: Extract<CgFxEvent, { kind: 'upgrade' }>): void {
+  const pt: Pt = centerOf(`[data-prize="${ev.stationId}"]`) ??
+    centerOf(`[data-station="${ev.stationId}"]`) ?? [vw / 2, vh * 0.48];
   amb.addRing(pt[0], pt[1], 145, '#ffd166');
   burstAt(pt, 32, 310);
   // It rises while it fades, so it starts well under the top of the room.
   const room = document.querySelector('.cg-room-canvas')?.getBoundingClientRect().top ?? 0;
-  bigBanner('TRÈS CHIC!', `+1 ${booster.toUpperCase()}`, Math.max(0.24, (room + 100) / vh), '#ffd166');
+  const words = [lineFor(ev)?.text ?? 'TRÈS CHIC!', `+1 ${ev.booster.toUpperCase()}`] as const;
+  bigBanner(words, Math.max(0.24, (room + 100) / vh), '#ffd166');
 }
 export function emitFx(events: readonly FxEvent[]): void {
-  if (reduced()) return;
   for (const ev of events) FX_EMIT[ev.kind]?.(ev);
 }
 function drawFlyersAndSlams(c: CanvasRenderingContext2D, dt: number): void {
@@ -227,17 +222,20 @@ function drawSparks(c: CanvasRenderingContext2D, dt: number): void {
   }
   c.globalAlpha = 1;
 }
+function stopMotion(): void {
+  [flyers, slams, sparks] = [[], [], []];
+  amb.clearMotion();
+}
 export function resetFx(): void {
-  flyers = [];
-  slams = [];
-  sparks = [];
+  stopMotion();
   amb.clearBanners();
 }
 export function tickFx(dt: number): void {
   if (!ctx) return;
   ctx.clearRect(0, 0, vw, vh);
   if (reduced()) {
-    resetFx();
+    stopMotion();
+    amb.drawBanners(ctx, dt, true);
     return;
   }
   amb.drawPetals(ctx, dt, vw, vh);

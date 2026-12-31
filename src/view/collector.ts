@@ -118,6 +118,8 @@ export function advanceCollector(now: number, emit: (events: readonly CgFxEvent[
   return dirty;
 }
 
+/** A stage has just ended and its card is on the way. A tab tapped now would throw the card away. */
+export const cardComing = (): boolean => cardAt > 0;
 export function displayedState(s: CgState): CgState {
   if (pending.length + cardAt === 0) return s;
   const first = pending[0];

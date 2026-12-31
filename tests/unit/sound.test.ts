@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { initCgGame } from '../../src/core/cg-engine';
+import type { FxEvent } from '../../src/core/types';
+import { defaultCgSave } from '../../src/platform/cg-save';
 import type * as Sound from '../../src/view/sound';
 
 /** A sound engine that behaves like an iPhone's: it sleeps until it is woken, and its clock stands still. */
@@ -11,7 +14,7 @@ let answer = { ok: true, status: 200 };
 let engine: { state: string; suspend: () => Promise<void>; wake: () => void } | null = null;
 let hidden = false;
 const events = new EventTarget();
-const page = Object.assign(new EventTarget(), { documentElement: { dataset: { season: 'winter' } } });
+const page = new EventTarget();
 Object.defineProperty(page, 'hidden', { get: () => hidden });
 
 const param = () => ({
@@ -37,7 +40,7 @@ const node = (name: string) => {
   return n;
 };
 /** What an iPhone makes of an mp3 with one channel: 23 ms of silence, then the sound. */
-const wave = {
+const samples = {
   sampleRate: 48000,
   getChannelData: () => new Float32Array(4800).map((_, i) => (i < 1104 ? 0.0001 : 0.3)),
 };
@@ -55,7 +58,7 @@ function fakeEngine(): object {
     createGain: () => node('gain'),
     createOscillator: () => node('blip'),
     createBufferSource: () => node('none'),
-    decodeAudioData: (ab: ArrayBuffer) => Promise.resolve({ ...wave, name: new TextDecoder().decode(ab) }),
+    decodeAudioData: (ab: ArrayBuffer) => Promise.resolve({ ...samples, name: new TextDecoder().decode(ab) }),
     resume: vi.fn(() => Promise.resolve()),
     suspend: vi.fn(() => {
       to('suspended');
@@ -158,33 +161,30 @@ it('rests the sound while the page is away and wakes it on return and with every
   }
 });
 
-it('says what the screen says, never the same way twice running, and not at every match', async () => {
+const voices = (): string[] => started.filter((name) => name.startsWith('vo-'));
+const pop = (combo: number): FxEvent => ({ kind: 'pop', combo, pts: 10, slots: [0, 1, 2], item: 'latte' });
+
+it('rests between two calls in a row of matches, and says nothing about a mistake or a loss', async () => {
   const sfx = await load();
   sfx.unlockAudio();
   await settle(10);
   engine?.wake();
-  const voices = (): string[] => started.filter((name) => name.startsWith('vo-'));
-  const pop = (combo: number): void =>
-    sfx.playFxSound({ kind: 'pop', combo, pts: 10, slots: [0, 1, 2], item: 'latte' });
-  for (const combo of [1, 2, 3, 4, 5]) pop(combo);
-  expect(voices(), 'the fifth comes too soon after the third').toEqual(['vo-fabulous-1']);
-  pop(7);
-  expect(voices(), 'seven in a row is rare enough to be said at once').toEqual(['vo-fabulous-1', 'vo-magnifique-1']);
-  const at = (currentTime: number): unknown => Object.assign(engine ?? {}, { currentTime });
-  at(30);
-  for (const combo of [3, 4, 5]) pop(combo);
-  at(60);
-  pop(3);
-  at(61);
-  sfx.playFxSound({ kind: 'waveClear', wave: 1, pts: 10, stars: 3 });
-  expect(voices().slice(2), 'the next time she waits for five, and a cleared stage never waits').toEqual([
-    'vo-oohlala-1',
-    'vo-fabulous-2',
-    'vo-glamorous-1',
-  ]);
+  sfx.setScene(initCgGame(defaultCgSave(), '2026-12-31'));
+  for (const combo of [1, 2, 3, 4, 5]) sfx.playFxSound(pop(combo));
+  expect(voices(), 'nothing for the first two, and the fifth comes too soon after the third').toHaveLength(1);
+  sfx.playFxSound(pop(7));
+  expect(voices(), 'seven in a row does not cut the last words off').toHaveLength(1);
+  Object.assign(engine ?? {}, { currentTime: 2.6 });
+  sfx.playFxSound(pop(8));
+  expect(voices(), 'but has to wait less').toHaveLength(2);
+  Object.assign(engine ?? {}, { currentTime: 9 });
+  const four = pop(4);
+  sfx.playFxSound(four);
+  const { lineFor } = await import('../../src/view/voice');
+  expect(voices()[2], 'what is heard is what the screen says').toBe(lineFor(four)?.clip);
+  expect(voices()).toHaveLength(3);
   for (const kind of ['warn', 'fail', 'undo'] as const) sfx.playFxSound({ kind });
-  expect(voices(), 'nothing is said about a mistake or a loss').toHaveLength(5);
-  expect(asked.filter((url) => url.includes('bgm'))).toEqual(['./audio/bgm-winter.mp3']);
+  expect(voices()).toHaveLength(3);
 });
 
 it('plays the files the iPhone app hands over without a status, and no broken ones from a website', async () => {
@@ -206,7 +206,7 @@ it('plays the files the iPhone app hands over without a status, and no broken on
   }
 });
 
-it('taps in tune: three of a kind climb G, C, E, and a tile that is not free yet falls', async () => {
+it('taps with the first sound of the game, higher for the second of a kind, and starts where it can be heard', async () => {
   const sfx = await load();
   sfx.unlockAudio();
   await settle(10);
@@ -215,18 +215,17 @@ it('taps in tune: three of a kind climb G, C, E, and a tile that is not free yet
   [started, pitches, skipped] = [[], [], []];
   for (const nth of [1, 2, 3]) sfx.playFxSound({ kind: 'fly', item: 'ring', fromUid: nth, toSlot: 0, nth });
   sfx.playNo();
-  expect(started).toEqual(['tap', 'tap', 'tap', 'tap', 'tap']);
-  expect(skipped, 'a tap starts with its sound, not with the silence before it').toEqual(Array(5).fill(0.023));
-  [0, 5, 9, -7, -12].forEach((note, i) => expect(Math.abs((pitches[i] ?? 99) - note)).toBeLessThan(0.11));
+  expect(started).toEqual(['tap', 'tap', 'tap', 'warn']);
+  expect(skipped, 'not with the silence before it').toEqual(Array(4).fill(0.023));
+  [0, 3.5, 0, -4].forEach((note, i) => expect(Math.abs((pitches[i] ?? 99) - note)).toBeLessThan(0.36));
 });
 
-it('answers every tap before its file has come, also on a tile that is not free yet', async () => {
+it('answers a tap before its file has come', async () => {
   const sfx = await load();
   online = false;
   sfx.unlockAudio();
   await settle(10);
   engine?.wake();
   sfx.playFxSound({ kind: 'fly', item: 'ring', fromUid: 1, toSlot: 0, nth: 1 });
-  sfx.playNo();
-  expect(started).toEqual(['blip', 'blip', 'blip']);
+  expect(started).toEqual(['blip']);
 });

@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { BOUTIQUE_STATIONS } from '../../src/core/cg-boutique';
 import { initCgGame, stepCg } from '../../src/core/cg-engine';
-import { buildClearSave } from '../../src/core/cg-stage';
-import type { CgSave } from '../../src/core/cg-types';
+import { buildClearSave, giftAt, streakNow } from '../../src/core/cg-stage';
+import type { CgSave, CgState } from '../../src/core/cg-types';
 import type { BoosterId } from '../../src/core/types';
 import { CG_SAVE_KEY, defaultCgSave, loadCgSave } from '../../src/platform/cg-save';
 import type * as Sync from '../../src/platform/cg-sync';
@@ -135,7 +135,10 @@ function win(d: Device, roll: Roll): CgSave {
   world.gifts.magnet += Number(daily);
   const spec = { ...board.spec, wave: roll(3) === 0 ? 1 + roll(d.play.unlockedStage) : d.play.unlockedStage };
   const save = { ...d.play, bestScore: Math.max(d.play.bestScore, 30 * roll(9999)) };
-  return buildClearSave({ ...board, spec, save, mode: daily ? 'daily' : 'journey' }, stars, extra);
+  const s: CgState = { ...board, spec, save, mode: daily ? 'daily' : 'journey' };
+  const gift = giftAt(streakNow(s) ?? 0);
+  if (gift !== null) world.gifts[gift] += 1;
+  return buildClearSave(s, stars, extra);
 }
 function buy(d: Device, roll: Roll): CgSave {
   const id = BOUTIQUE_STATIONS[roll(BOUTIQUE_STATIONS.length)]?.id ?? 'crown';

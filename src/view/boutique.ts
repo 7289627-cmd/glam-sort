@@ -7,9 +7,10 @@ import { fixture } from './salon';
 import { seasonText } from './season';
 
 /** What the next piece does for the room: it is new, it gets a second thing on it, or a third. */
-const WHY = ['NEW', 'MAKE IT PRETTIER', 'MAKE IT PERFECT'] as const;
+export const WHY = ['NEW', 'MAKE IT PRETTIER', 'MAKE IT PERFECT'] as const;
 
-const shopArgs = (next: NextUpgrade): string => `data-act="upgradeStation" data-arg="${next.st.id}"`;
+export const shopArgs = (next: NextUpgrade): string =>
+  `data-act="upgradeStation" data-arg="${next.st.id}" data-price="${next.cost}"`;
 
 function renderPiece(s: CgState, st: (typeof BOUTIQUE_STATIONS)[number], next: NextUpgrade | null): string {
   const mine = next !== null && next.st.id === st.id;
@@ -18,7 +19,8 @@ function renderPiece(s: CgState, st: (typeof BOUTIQUE_STATIONS)[number], next: N
   return `<span class="cg-station lv-${level}${mine ? ' next' : ''}" data-station="${st.id}"${tap}><span class="st-pedestal">${fixture(st, level)}</span></span>`;
 }
 
-const playButton = (s: CgState): string =>
+/** It can take the place of the price, so cg-app.ts lets no double tap through to it. */
+export const playButton = (s: CgState): string =>
   `<button type="button" class="cta-btn green cg-room-play" data-act="switchTab" data-arg="play">${ICON.play} PLAY STAGE ${stageAhead(s)}</button>`;
 
 function renderNext(s: CgState, next: NextUpgrade): string {

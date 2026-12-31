@@ -35,12 +35,13 @@ async function firstStage() {
   check(has(end, 'nextStage'), 'Stage 1 cleared by tapping');
 }
 
-/** Plays on until an ad comes between two stages. The first possible one is after stage 2. */
+/** Plays on until an ad comes between two stages. The first possible one is after stage 5: cg-navigation.ts. */
 async function adBetweenStages() {
   let ad = false;
-  for (let stage = 2; stage <= 4 && !ad; stage += 1) {
+  for (let stage = 2; stage <= 7 && !ad; stage += 1) {
     await press('nextStage');
-    ad = await adComes(20);
+    ad = await adComes(stage > 5 ? 20 : 5);
+    if (stage <= 5) check(!ad, `No ad before stage ${stage}`);
     if (ad) break;
     const end = await playStage();
     shot(`stage-${stage}-end`);

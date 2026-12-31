@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { dailyTiles } from './finger';
 
 fs.mkdirSync('qa-artifacts', { recursive: true });
 
@@ -59,15 +60,14 @@ async function verifyPersistentDomAndClearStage1(page: Page): Promise<void> {
 
 async function verifyBoutiqueAndDaily(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
-  await expect(page.locator('.cg-clear-card')).toBeVisible();
-  await page.locator('.cg-clear-card [data-act="switchTab"][data-arg="boutique"]').click();
-  await expect(page.locator('.cg-boutique-view')).toBeVisible();
-  await page.locator('.cg-next-buy[data-arg="chandelier"]').click();
+  await page.locator('.cg-clear-card [data-act="upgradeStation"][data-arg="chandelier"]').click();
   await page.waitForTimeout(600);
+  await page.locator('.cg-clear-card').getByRole('button', { name: 'PLAY STAGE 2' }).click();
+  await page.locator('[data-cg-tab="boutique"]').click();
   await assertAllImagesLoaded(page);
-  await page.screenshot({ path: 'qa-artifacts/cg-v3-1280-boutique.png' });
-  const tierAfter = await page.evaluate(() => window.__CG_QA__?.state().save.boutique.chandelier ?? 0);
-  expect(tierAfter, 'upgraded chandelier to tier 1').toBe(1);
+  await page.locator('.cg-boutique-view').screenshot({ path: 'qa-artifacts/cg-v3-1280-boutique.png' });
+  expect(await page.evaluate(() => window.__CG_QA__?.state().save.boutique.chandelier)).toBe(1);
+  await page.waitForTimeout(600);
   await page.locator('.cg-next-buy[data-arg="espresso"]').click();
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'PLAY STAGE 2' }).click();
@@ -78,7 +78,7 @@ async function verifyBoutiqueAndDaily(page: Page): Promise<void> {
   await page.waitForTimeout(220);
   await page.screenshot({ path: 'qa-artifacts/cg-v3-1280-stages.png' });
   await page.locator('[data-act="startDaily"]').first().click();
-  await expect(page.locator('.cg-tile')).toHaveCount(48);
+  await expect(page.locator('.cg-tile')).toHaveCount(dailyTiles());
   await page.waitForTimeout(360);
   await assertAllImagesLoaded(page);
   await assertViewportFit(page, 1280, 720, 'daily-1280');
@@ -192,6 +192,7 @@ for (const cg of [true, false]) {
 test('Escape preserves revive and game over', async ({ page }) => {
   await page.goto('/?cg=1');
   await page.locator('[data-cg-tab="daily"]').click();
+  const whole = await page.evaluate(() => window.__CG_QA__?.state().tiles.length ?? 0);
   await page.evaluate(() => {
     const qa = window.__CG_QA__;
     if (!qa) return;
@@ -205,12 +206,11 @@ test('Escape preserves revive and game over', async ({ page }) => {
       if (next) qa.dispatch({ type: 'pick', tileUid: next.uid });
     }
   });
-  await expect(page.locator('[data-act="giveUp"]')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.locator('[data-act="giveUp"]').click();
-  await expect(page.getByRole('button', { name: 'STAGE SELECT' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'STAGE SELECT' })).toBeVisible();
+  const again = page.locator('[data-act="restart"]');
+  await again.press('Escape');
+  await expect(again, 'Escape does not close a losing card').toBeVisible();
+  await again.click();
+  await expect(page.locator('.cg-tile'), 'the same daily board again').toHaveCount(whole);
 });
 
 test('Tour 2 launches Stage 40 and SDK play follows loadingStop', async ({ page }) => {

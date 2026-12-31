@@ -19,7 +19,7 @@ let asking = false;
 function noReward(out: AdOutcome, prize: Prize): string {
   if (out === 'cancelled') return 'That ad closed early, so there is no reward.';
   const retry = 'No ad right now. Try again in a moment';
-  return prize.type === 'revive' ? `${retry}, or end here and play again for free.` : `${retry}.`;
+  return prize.type === 'revive' ? `${retry}, or start again for free.` : `${retry}.`;
 }
 
 /** WATCH AD in both editions. The game goes on until the ad is on screen. */
@@ -36,7 +36,12 @@ export async function askReward(ad: RewardAd): Promise<void> {
     if (!given) ad.send(ad.prize);
     given = true;
   };
+  // Someone who starts again while the ad loads no longer waits for it.
+  const watch = window.setInterval(() => {
+    if (!ad.still()) hideNotice();
+  }, 300);
   const out = await requestAd('rewarded', onState, { stillGood: ad.still, onLateFinish: give });
+  window.clearInterval(watch);
   asking = false;
   hideNotice();
   if (out === 'finished') {

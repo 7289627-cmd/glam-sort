@@ -1,7 +1,11 @@
+import { DAILY_LAYOUT, dailyLayout } from './cg-layouts';
 import type { CgMode, CgState, CgStepResult, CgTab } from './cg-types';
 import { again, carry, loadCgBoard, tryAgain } from './cg-stage';
+import type { LayoutDef } from './layouts';
 import { tierIndexForScore } from './meta';
 const AD_COOLDOWN = 150;
+/** No ad comes by itself before this stage is cleared. First a player should like the game. */
+const FIRST_AD_AFTER = 5;
 const stay = (state: CgState): CgStepResult => ({ state, fx: [] });
 
 // A board still in play with moves, points or won boosters on it, so replacing it would cost the player something.
@@ -49,6 +53,12 @@ export function startStage(s: CgState, wanted: number): CgStepResult {
   });
 }
 
+/** The picture behind PLAY DAILY. A daily begun before the pictures changed is played to its end on the old one. */
+export function dailyPicture(s: CgState): LayoutDef {
+  const board = waiting(s, 'daily');
+  return board?.dayKey === s.today && board.spec.layoutId === DAILY_LAYOUT.id ? DAILY_LAYOUT : dailyLayout(s.today);
+}
+
 export function startDaily(s: CgState, dayKey: string): CgStepResult {
   const board = waiting(s, 'daily');
   if (board?.dayKey === dayKey) return stay({ ...resume(s, board), today: dayKey });
@@ -67,7 +77,7 @@ function advance(s: CgState): CgStepResult {
     dayKey: s.today,
     seed: (s.seed + 7919) >>> 0,
   });
-  const wantAd = s.spec.wave >= 2 && s.adCooldown <= 0;
+  const wantAd = s.spec.wave >= FIRST_AD_AFTER && s.adCooldown <= 0;
   const carried: CgState = {
     ...carry(fresh, s.charges, s.mode === 'daily' ? 0 : s.tierIndex),
     score: s.mode === 'daily' ? 0 : s.score,

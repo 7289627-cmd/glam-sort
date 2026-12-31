@@ -5,6 +5,7 @@ import Capacitor
 final class GameViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(AgeCheckPlugin())
+        bridge?.registerPluginInstance(BuzzPlugin())
     }
 }
 

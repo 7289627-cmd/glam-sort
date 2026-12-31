@@ -18,6 +18,8 @@ import type { BoosterId, Charges } from './types';
  *    paid once. If both spent the same stars, what they no longer cover is not bought and costs nothing.
  * 6. Every upgrade owned gives its one booster. Only gifts and used boosters are counted on top of that.
  * 7. Sound and palette follow this device only if the player changed them here.
+ * 8. Wins in a row and tries lost come from the save that is further on. A booster for a third win that was
+ *    really played on both is kept from both, like the stars.
  * Two open tabs use the same rules: `portal` is then what the other tab stored on this device.
  */
 export type SavePair = Readonly<{ base: CgSave; now: CgSave; portal: CgSave }>;
@@ -67,12 +69,31 @@ function joinBonus({ base, now, portal }: SavePair, ahead: boolean, boutique: Bo
   return { undo: sum('undo'), magnet: sum('magnet'), shuffle: sum('shuffle') };
 }
 
-/** The later daily wins; the streaks add up when one run of days reaches the other. */
-function joinDaily(a: CgSave, b: CgSave): Pick<CgSave, 'dailyDoneDay' | 'dailyStreak'> {
+/** If only one save has a new daily, its count is right. Otherwise the later day wins, and its days are added to the
+ * earlier streak when they reach it. One missed day between them is forgiven, like in the game. */
+type Daily = Pick<CgSave, 'dailyDoneDay' | 'dailyStreak' | 'dailyBest'>;
+function joinDaily({ base, now: a, portal: b }: SavePair): Daily {
   const [late, early] = a.dailyDoneDay >= b.dailyDoneDay ? [a, b] : [b, a];
+  const dailyBest = Math.max(a.dailyBest, b.dailyBest);
+  if (early.dailyDoneDay === base.dailyDoneDay && late.dailyStreak > early.dailyStreak) return { ...late, dailyBest };
   const gap = (Date.parse(late.dailyDoneDay) - Date.parse(early.dailyDoneDay)) / 86400000;
-  const streak = gap <= late.dailyStreak ? Math.max(late.dailyStreak, gap + early.dailyStreak) : late.dailyStreak;
-  return { dailyDoneDay: late.dailyDoneDay, dailyStreak: streak };
+  const added = early.dailyStreak + Math.min(gap, late.dailyStreak);
+  const streak = gap <= Math.max(2, late.dailyStreak) ? Math.max(late.dailyStreak, added) : late.dailyStreak;
+  return {
+    dailyDoneDay: late.dailyDoneDay,
+    dailyStreak: streak,
+    dailyBest: Math.max(streak, dailyBest),
+  };
+}
+
+/** If both were played, the one that is further on decides. */
+function joinRow({ base, now, portal }: SavePair): Pick<CgSave, 'winStreak' | 'losses'> {
+  const sum = (s: CgSave): string => [s.unlockedStage, s.winStreak, s.losses].join();
+  const played = (s: CgSave): boolean => sum(s) !== sum(base);
+  const further = (now.unlockedStage - portal.unlockedStage) * 1000 + now.winStreak - portal.winStreak;
+  const mine = played(now) && (!played(portal) || further >= 0);
+  const { winStreak, losses } = mine ? now : portal;
+  return { winStreak, losses };
 }
 
 type Settings = Pick<CgSave, 'theme' | 'musicOff' | 'effectsOff' | 'muted'>;
@@ -101,7 +122,7 @@ export function joinSaves({ base: last, now, portal }: SavePair): CgSave {
   const ahead = same && now.totalStarsEarned > total;
   const lead = ahead ? now : { ...portal, stars: portal.stars + earned };
   const { stars, boutique } = joinShop(pair, best, lead);
-  const daily = same || now.dailyDoneDay !== base.dailyDoneDay ? joinDaily(now, portal) : portal;
+  const daily = same || now.dailyDoneDay !== base.dailyDoneDay ? joinDaily(pair) : portal;
   return {
     v: 9,
     tag: portal.tag,
@@ -114,6 +135,8 @@ export function joinSaves({ base: last, now, portal }: SavePair): CgSave {
     boutique,
     dailyDoneDay: daily.dailyDoneDay,
     dailyStreak: daily.dailyStreak,
+    dailyBest: daily.dailyBest,
+    ...joinRow(pair),
     ...joinSettings(pair, boutique),
     runs: Math.max(now.runs, portal.runs),
   };

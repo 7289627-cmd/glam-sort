@@ -48,6 +48,7 @@ const APP_MUST_HAVE = [
   'maxAdContentRating',
   'tagForUnderAgeOfConsent',
   'AgeCheck',
+  'Buzz',
 ];
 function verifyApp(js, files) {
   for (const token of APP_MUST_HAVE) if (!js.includes(token)) throw Error('dist-mobile missing ' + token);

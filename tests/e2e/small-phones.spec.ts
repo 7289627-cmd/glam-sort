@@ -87,8 +87,12 @@ const watchCallouts = (page: Page): Promise<unknown> =>
     const draw = proto.fillText;
     proto.fillText = function (text, x, y) {
       const { dataset } = document.body;
-      const top = (this.getTransform().transformPoint({ x, y }).y / this.canvas.height) * window.innerHeight - 30;
-      if (/CHIC!|LEFT/.test(text)) {
+      // The words over the gift change from time to time. The gift stands 22 under them.
+      const gift = text.startsWith('+1 ');
+      const top =
+        (this.getTransform().transformPoint({ x, y: gift ? y - 22 : y }).y / this.canvas.height) * window.innerHeight -
+        30;
+      if (gift || text.includes('LEFT')) {
         dataset['highest'] = String(Math.min(Number(dataset['highest'] ?? 9999), top));
         dataset['note'] = text;
       }

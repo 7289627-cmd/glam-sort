@@ -1,4 +1,4 @@
-import type { CgAction, CgState } from './core/cg-types';
+import type { CgAction, CgFxEvent, CgState } from './core/cg-types';
 import { carryOverOldSave } from './platform/carry-over';
 import * as sdk from './platform/sdk';
 import { resetCollector } from './view/collector';
@@ -35,6 +35,16 @@ function dropWinter(rt: PhoneRt): void {
 /** Nothing taken from the new board yet. An ad that loads late must not cover a board already in play. */
 export const isFreshBoard = (s: CgState): boolean =>
   s.tab === 'play' && s.modal.kind === 'none' && s.cleared === 0 && s.tray.length === 0;
+
+/**
+ * A light touch in the hand at every match, a stronger one for a cleared stage or a new piece. It goes with the SFX
+ * switch: the sound button only takes the sound away, and many people play that way.
+ */
+export function feelFx(fx: readonly CgFxEvent[], s: CgState): void {
+  const win = fx.some((e) => e.kind === 'waveClear' || e.kind === 'upgrade');
+  if (s.save.effectsOff || !(win || fx.some((e) => e.kind === 'pop'))) return;
+  void import('./platform/buzz').then((phone) => phone.buzz(win ? 'win' : 'match'));
+}
 
 /** Before the save is read and anything is drawn. */
 export function openPhone(): void {

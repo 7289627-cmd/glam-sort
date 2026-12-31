@@ -34,18 +34,22 @@ export function setBanner(b: Banner): void {
   banners = [...banners.filter((other) => other.priority === undefined), b];
 }
 
-export function clearBanners(): void {
-  banners = [];
+export function clearMotion(): void {
   rings = [];
   glints = [];
 }
+export const clearBanners = (): void => {
+  banners = [];
+};
 
-export function drawBanners(c: CanvasRenderingContext2D, dt: number): void {
+/** `still` is for people who asked their phone for less motion: the words stay in one place. */
+export function drawBanners(c: CanvasRenderingContext2D, dt: number, still = false): void {
   banners = banners.filter((b) => (b.t += dt) < b.dur);
   c.textAlign = 'center';
   for (const b of banners) {
     const u = b.t / b.dur;
-    const pop = u < 0.16 ? 0.5 + (u / 0.16) * 0.68 : 1.18 - Math.min(0.18, (u - 0.16) * 0.9);
+    const grow = u < 0.16 ? 0.5 + (u / 0.16) * 0.68 : 1.18 - Math.min(0.18, (u - 0.16) * 0.9);
+    const pop = still ? 1 : grow;
     c.save();
     c.globalAlpha = u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1;
 
@@ -53,7 +57,7 @@ export function drawBanners(c: CanvasRenderingContext2D, dt: number): void {
     const width = window.innerWidth;
     const scale = Math.min(pop, (width - 20) / Math.max(170, c.measureText(b.text).width + 14));
     const margin = Math.min(width / 2, Math.max(95, c.measureText(b.text).width / 2 + 8) * scale);
-    c.translate(Math.min(width - margin, Math.max(margin, b.x)), Math.max(38, b.y - u * 54));
+    c.translate(Math.min(width - margin, Math.max(margin, b.x)), Math.max(38, b.y - (still ? 0 : u * 54)));
     c.scale(scale, scale);
     c.lineJoin = 'round';
     c.lineWidth = 7;

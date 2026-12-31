@@ -50,13 +50,15 @@ function counter(st: BoutiqueStation, level: number): string {
  ${level >= 2 ? `<image href="${itemSrc(left ?? st.item)}" x="15" y="56" width="54" height="54"/>` : ''}
  ${level === 3 ? `<image href="${itemSrc(right ?? st.item)}" x="128" y="51" width="58" height="58"/>` : ''}`;
 }
-export function fixture(st: BoutiqueStation, level: number): string {
+/** Two drawings on one page must not share the names of their colors: `tag` keeps them apart. */
+export function fixture(st: BoutiqueStation, level: number, tag = ''): string {
   const lamp = st.id === 'chandelier';
-  return `<svg viewBox="0 0 200 148" aria-hidden="true">
+  const svg = `<svg viewBox="0 0 200 148" aria-hidden="true">
  <defs>
  <linearGradient id="${lamp ? 'metal' : 'brass-' + st.id}" x2="0%" y2="100%"><stop stop-color="#fff4b7"/><stop offset=".32" stop-color="#ee9c46"/><stop offset=".58" stop-color="#ffdf8b"/><stop offset="1" stop-color="#ab5021"/></linearGradient>
  ${st.id === 'vanity' ? '<linearGradient id="mirror" x2="100%" y2="70%"><stop stop-color="#69aec8"/><stop offset=".55" stop-color="#fff"/><stop offset=".57" stop-color="#addaee"/><stop offset="1" stop-color="#e0d3fc"/></linearGradient>' : ''}
  </defs>
  ${lamp ? chandelier(level) : counter(st, level)}
  </svg>`;
+  return svg.replace(/id="|url\(#/g, (start) => start + tag);
 }

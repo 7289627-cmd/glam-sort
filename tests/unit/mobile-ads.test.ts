@@ -45,6 +45,7 @@ vi.mock('@capacitor-community/admob', () => ({
 const fire = (event: string): void => mock.listeners.get(event)?.();
 beforeEach(() => {
   vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('document', { hidden: false });
   vi.clearAllMocks();
   mock.phone.platform = 'android';
 });
@@ -146,6 +147,12 @@ it('keeps an interstitial that loaded too late and shows it at the next break', 
   fire('close');
   expect(await next).toBe('finished');
   expect(mock.api.prepareInterstitial, 'loaded once for both').toHaveBeenCalledOnce();
+});
+it('does not open an ad while the player is in another app', async () => {
+  await initMobileAds();
+  vi.stubGlobal('document', { hidden: true });
+  expect(await showMobileAd('rewarded', vi.fn(), { stillGood: () => true })).toBe('disabled');
+  expect(mock.api.showRewardVideoAd).not.toHaveBeenCalled();
 });
 it('throws away a loaded ad when the player opens Privacy Options', async () => {
   await initMobileAds();

@@ -62,7 +62,12 @@ for (const screen of PHONES) {
     await expect(page.locator('.cg-clear-card')).toBeVisible();
     await page.waitForTimeout(900);
     await checkFit(page, screen, '3-clear');
-    await page.locator('.card [data-arg="boutique"]').click();
+    await page.locator('.card [data-act="upgradeStation"]').click();
+    await expect(page.locator('.cg-clear-card')).toContainText('NEW IN YOUR BOUTIQUE');
+    await page.waitForTimeout(500);
+    await checkFit(page, screen, '3-clear-bought');
+    await page.locator('.card [data-arg="play"]').click();
+    await page.locator('[data-cg-tab="boutique"]').click();
     await checkFit(page, screen, '4-boutique');
     await page.locator('[data-cg-tab="map"]').click();
     await checkFit(page, screen, '5-stages');
@@ -76,9 +81,11 @@ for (const screen of PHONES) {
     await checkFit(page, screen, '7-daily');
     await clearStage(page);
     await page.locator('[data-act="nextStage"]').click();
-    await clearStage(page);
-    await page.locator('[data-act="nextStage"]').click();
-    // The ad after stage 2 takes no taps while it is on screen, so let it come and go first.
+    for (let stage = 2; stage <= 5; stage += 1) {
+      await clearStage(page);
+      await page.locator('[data-act="nextStage"]').click();
+    }
+    // The ad after stage 5 takes no taps while it is on screen, so let it come and go first.
     await expect.poll(() => count(page, 'showInterstitial')).toBe(1);
     await expect.poll(() => page.evaluate(() => window.__CG_QA__?.state().adPlaying)).toBe(false);
     await page.evaluate(() => window.__CG_QA__?.dispatch({ type: 'startStage', stage: 3 }));

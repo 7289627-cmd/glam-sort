@@ -61,14 +61,14 @@ test('a slow portal start keeps the saved progress, the board in play and what w
   const won = await save(page);
   expect(won?.stars).toBeGreaterThan(12);
   await page.reload();
-  await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 10');
+  await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('HARD STAGE 10');
   expect(await save(page)).toEqual(won);
 });
 
 test('an untouched opening board moves on to the saved stage', async ({ page }) => {
   await openWithoutPortal(page);
   await answer(page);
-  await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 10');
+  await expect(page.locator('[data-cg-stage-lbl]')).toHaveText('HARD STAGE 10');
   await expect(page.locator('.cg-tile').first()).toBeVisible();
 });
 

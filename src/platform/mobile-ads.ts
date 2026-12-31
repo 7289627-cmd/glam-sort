@@ -226,7 +226,7 @@ export async function showMobileAd(
         loaded: false,
         handles: [],
         call: { ...call, end },
-        welcome: () => call.waiting() && more.stillGood?.() !== false,
+        welcome: () => call.waiting() && !document.hidden && more.stillGood?.() !== false,
       };
       void present(options, session).catch((err: unknown) => end(failure(err, session.loaded)));
     });

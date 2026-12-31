@@ -40,10 +40,10 @@ export function celebrate(layer: HTMLElement, pts: number): void {
   layer.querySelectorAll('.cg-st.lit').forEach((_, i) => playStar(i, landsAt(i) / 1000));
   const score = layer.querySelector('.win-score');
   const bank = layer.querySelector<HTMLElement>('[data-bank]');
-  if (!score || !bank || reduced()) return;
+  if (!bank || reduced()) return;
   const start = performance.now();
   const count = (now: number): void => {
-    if (!score.isConnected) return;
+    if (score?.isConnected !== true) return;
     const t = Math.min(1, Math.max(0, (now - start) / 780));
     score.textContent = '+' + Math.round(pts * (1 - (1 - t) ** 3)).toLocaleString();
     if (t < 1) requestAnimationFrame(count);

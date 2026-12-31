@@ -1,9 +1,11 @@
 /*
- * The losing card opens where the player was just tapping tiles, so its buttons sleep at first. They look faded
- * for that long. All times count from when the card could be seen: the first time it opens, the picture can stand
- * still for a second, and one frame never counts for more than FRAME_MS.
+ * The card at the end of a stage opens where the player was just tapping tiles, so its buttons sleep at first, and
+ * again when another card takes its place at a tap. They look faded for that long. All times count from when the card
+ * could be seen: the first time it opens, the picture can stand still for a second, and one frame never counts for
+ * more than FRAME_MS.
  */
-const SLEEP_MS = 400;
+/** As long as the shop takes a second tap for a slip of the finger (BOOSTER_MS), so a button that looks ready is. */
+const SLEEP_MS = 500;
 /** Taps that keep coming keep the buttons asleep this much longer. */
 const AFTER_TAP_MS = 500;
 /** From here on, pressing the same button again is meant, however fast the player clicks, and wakes it. */

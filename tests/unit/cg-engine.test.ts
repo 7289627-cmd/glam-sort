@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { affordableUpgradeCount, cgThemeUnlocked, nextUpgrade } from '../../src/core/cg-boutique';
 import { cgWaveSpec, initCgGame, stepCg } from '../../src/core/cg-engine';
-import { CG_LAYOUTS, DAILY_LAYOUT } from '../../src/core/cg-layouts';
+import { CG_LAYOUTS, DAILY_LAYOUT, dailyLayout } from '../../src/core/cg-layouts';
 import { isTilePlayable } from '../../src/core/layouts';
 import type { LayoutDef } from '../../src/core/layouts';
 import { buildBoardFromLayout } from '../../src/core/levels';
@@ -81,8 +81,8 @@ describe('CrazyGames Stage Clear, Boutique Makeover & Daily Streak', () => {
     let g = initCgGame(defaultCgSave(), '2026-12-11', 104729);
     g = stepCg(g, { type: 'startDaily' }).state;
     expect(g.mode).toBe('daily');
-    expect(g.tiles.length).toBe(48);
-    for (let k = 0; k < 16; k += 1) {
+    expect(g.tiles.length).toBe(dailyLayout(g.dayKey).slots.length);
+    for (let k = 0; k < g.totalTriples; k += 1) {
       g = stepCg(g, { type: 'booster', id: 'magnet', free: true }).state;
     }
     expect(g.modal.kind).toBe('clear');

@@ -13,6 +13,8 @@ const map: CgAction = { type: 'switchTab', tab: 'map' };
 const play: CgAction = { type: 'switchTab', tab: 'play' };
 const daily: CgAction = { type: 'startDaily', dayKey: DAY };
 const sum = (c: Charges): number => c.undo + c.magnet + c.shuffle;
+/** Without the ones in the bank: a win streak pays into it too. */
+const own = (s: CgState): number => sum(s.charges) - sum(s.save.bonus);
 
 function clearStages(s: CgState, count: number): CgState {
   let at = s;
@@ -76,9 +78,9 @@ describe('losing a stage', () => {
     let at = run(lose(stageSix), restart);
     expect(at.tierIndex).toBe(tier);
     while (at.score < 6000) at = clearStages(at, 1);
-    expect(at.charges).toEqual(stageSix.charges);
+    expect(own(at)).toBe(own(stageSix));
     while (at.tierIndex === tier) at = clearStages(at, 1);
-    expect(sum(at.charges)).toBe(sum(stageSix.charges) + at.tierIndex - tier);
+    expect(own(at)).toBe(own(stageSix) + at.tierIndex - tier);
   });
 
   it('does not bring back Boutique boosters that were used', () => {
@@ -154,7 +156,7 @@ describe('Restart Stage in the settings', () => {
     expect(back).toMatchObject({ score: 0, tierIndex: stageSix.tierIndex });
     expect(run(lose(back), restart).charges).toEqual(back.charges);
     let empty = stageSix;
-    for (let i = 0; i < 6; i += 1) empty = run(empty, { type: 'booster', id: 'magnet' });
+    while (empty.charges.magnet > 0) empty = run(empty, { type: 'booster', id: 'magnet' });
     expect(run(empty, pause, restart).charges.magnet).toBe(2);
   });
 });
@@ -188,10 +190,13 @@ it('the losing cards name the daily, show the final score and promise only what 
     modal: { kind: 'revive', toBest: 0, beatingBest: false },
   });
   const today = run(stageSix, daily);
-  expect(renderCgModal(full(stageSix), false)).toMatch(/KEEP STAGE 6 GOING\?[^]*4,321[^]*and play on\.[^]*End Stage/);
-  expect(renderCgModal(full(today), false)).toMatch(/KEEP THE DAILY GOING\?[^]*End Daily/);
-  expect(renderCgModal({ ...full(stageSix), combo: 3 }, true)).toMatch(/keep your ×3 streak\.[^]*WATCH AD · CONTINUE/);
+  const alone = { ...stageSix, save: { ...stageSix.save, winStreak: 1 } };
+  expect(renderCgModal(full(alone), false)).toMatch(/KEEP STAGE 6 GOING\?[^]*4,321[^]*and play on\.[^]*TRY AGAIN/);
+  expect(renderCgModal(full(today), false)).toMatch(/KEEP THE DAILY GOING\?[^]*TRY AGAIN/);
+  expect(renderCgModal({ ...full(alone), combo: 3 }, true)).toMatch(/keep your ×3 streak\.[^]*WATCH AD · CONTINUE/);
   expect(renderCgModal(lose(today), false)).toContain('DAILY OVER');
-  expect(renderCgModal(lose(stageSix), false)).toContain('Your score starts again. Your boosters stay.');
+  expect(renderCgModal(lose(stageSix), false)).toContain(
+    'Your score and your wins in a row start again. Your boosters stay.',
+  );
   vi.unstubAllGlobals();
 });

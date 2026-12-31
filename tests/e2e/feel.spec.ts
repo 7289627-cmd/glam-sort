@@ -173,7 +173,11 @@ test('reduced motion presents rewards immediately and skips the animation queue'
   await expect(page.locator('.cg-tile')).toHaveCount(27);
   const instant = await page.evaluate(() => {
     const qa = window.__CG_QA__;
-    for (let i = 1; i <= 27; i++) qa?.dispatch({ type: 'pick', tileUid: i });
+    if (!qa) throw Error('No QA');
+    // With a finished boutique the card shows the score.
+    const boutique = { chandelier: 3, espresso: 3, perfume: 3, handbag: 3, vanity: 3, crown: 3 };
+    qa.dispatch({ type: 'adoptSave', save: { ...qa.state().save, boutique } });
+    for (let i = 1; i <= 27; i++) qa.dispatch({ type: 'pick', tileUid: i });
     return document.querySelector('.cg-clear-card .win-score')?.textContent;
   });
   expect(instant).toBe('+3,030');

@@ -1,6 +1,7 @@
-import { isWinter } from './season';
+import { VOICES } from './voice-lines';
+import type { VoiceClip } from './voice-lines';
 
-export const CLIPS = [
+const SOUNDS = [
   'tap',
   'pop',
   'sparkle',
@@ -13,25 +14,13 @@ export const CLIPS = [
   'warn',
   'win',
   'fail',
-  'buy',
   'marimba-c5',
   'bgm',
-  'vo-fabulous-1',
-  'vo-fabulous-2',
-  'vo-fabulous-3',
-  'vo-oohlala-1',
-  'vo-oohlala-2',
-  'vo-magnifique-1',
-  'vo-magnifique-2',
-  'vo-glamorous-1',
-  'vo-glamorous-2',
-  'vo-chic-1',
-  'vo-chic-2',
 ] as const;
-export type ClipId = (typeof CLIPS)[number];
+export type ClipId = (typeof SOUNDS)[number] | VoiceClip;
+/** The voices come last: the game can start without them. */
+export const CLIPS: readonly ClipId[] = [...SOUNDS, ...VOICES];
 
-/** The music has sleigh bells in winter. */
-const fileOf = (id: ClipId): string => (id === 'bgm' && isWinter() ? 'bgm-winter' : id);
 /**
  * The iPhone app hands over its own sound files without a status: 0 and "not ok", with all the bytes there. Every
  * sound was thrown away because of that until December 30, 2026. So inside that app the bytes decide.
@@ -53,7 +42,7 @@ const rawCache = new Map<ClipId, Promise<ArrayBuffer | null>>();
 export function loadRaw(id: ClipId): Promise<ArrayBuffer | null> {
   const hit = rawCache.get(id);
   if (hit) return hit;
-  const p = fetch(`./audio/${fileOf(id)}.mp3`)
+  const p = fetch(`./audio/${id}.mp3`)
     .then(readSound)
     .catch(() => null)
     .then((ab) => {

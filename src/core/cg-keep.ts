@@ -1,6 +1,6 @@
-import { cgEarlierLayout, cgLayoutForStage, DAILY_LAYOUT } from './cg-layouts';
+import { cgEarlierLayout, DAILY_LAYOUT } from './cg-layouts';
 import { handleNextStage } from './cg-navigation';
-import { cgSpecOn, loadCgBoard, lostModal, makeFailModal } from './cg-stage';
+import { cgLayoutFor, cgSpecOn, loadCgBoard, lostModal, makeFailModal } from './cg-stage';
 import type { CgMode, CgSave, CgState } from './cg-types';
 import { COMBO_WINDOW } from './engine';
 import type { LayoutDef } from './layouts';
@@ -25,6 +25,8 @@ type Kept = Readonly<
   readonly tray: readonly TrayItem[];
   /** Not in boards kept before December 25, 2026. */
   readonly stageFrom?: number;
+  /** The layout it was dealt on. Not in boards kept before December 30, 2026: their daily always had the first picture. */
+  readonly picture?: string;
 };
 type Pos = Readonly<{ uid: number; kind: string; x: number; y: number; z: number }>;
 
@@ -32,6 +34,7 @@ const keep = (s: CgState): Kept => ({
   mode: s.mode,
   dayKey: s.dayKey,
   wave: s.spec.wave,
+  picture: s.spec.layoutId,
   tiles: s.tiles,
   tray: s.tray,
   charges: s.charges,
@@ -100,10 +103,13 @@ function piecesFit(k: Kept, { slots }: LayoutDef): boolean {
   );
 }
 /** The layout this board was dealt on. One begun before the stage got a new picture is played to its end. */
-const homeOf = (k: Kept): LayoutDef | undefined =>
-  (k.mode === 'daily' ? [DAILY_LAYOUT] : [cgLayoutForStage(k.wave), cgEarlierLayout(k.wave)]).find((l) =>
-    piecesFit(k, l),
-  );
+function homeOf(k: Kept): LayoutDef | undefined {
+  const now = cgLayoutFor(k.wave, k.mode, k.dayKey);
+  const before = k.mode === 'daily' ? DAILY_LAYOUT : cgEarlierLayout(k.wave);
+  // The last few pieces can fit two pictures, so the name decides, and without one a daily is an old one.
+  const either = k.mode === 'daily' && k.picture === undefined ? [before, now] : [now, before];
+  return either.find((l) => (k.picture ?? l.id) === l.id && piecesFit(k, l));
+}
 const waveFits = (k: Kept, save: CgSave): boolean =>
   k.wave >= 1 && k.wave <= (k.mode === 'daily' ? 1 : save.unlockedStage);
 const trayFits = (k: Kept): boolean =>
@@ -123,9 +129,10 @@ const outgrown = (k: Kept, save: CgSave): boolean =>
 
 /** A board begun before its stage got a new picture stays as it is. One nobody touched is dealt as the new picture. */
 function earlierHome(k: Kept, { tiles, nextUid }: CgState): Partial<CgState> {
-  const home = homeOf(k) ?? DAILY_LAYOUT;
+  const now = cgLayoutFor(k.wave, k.mode, k.dayKey);
+  const home = homeOf(k) ?? now;
   const spec = cgSpecOn(home, k.wave, k.mode);
-  if (k.mode === 'daily' || home === cgLayoutForStage(k.wave)) return {};
+  if (home === now) return {};
   return k.tray.length + k.cleared > 0 ? { spec, totalTriples: spec.triples } : { tiles, nextUid };
 }
 
@@ -135,7 +142,7 @@ const stageStart = (k: Kept): number => k.stageFrom ?? (k.mode === 'journey' && 
 function restore(k: Kept, save: CgSave, today: string): CgState {
   if (outgrown(k, save))
     return loadCgBoard(save, { stage: save.unlockedStage, mode: 'journey', dayKey: today, seed: k.seed });
-  const { mode, wave, over, bank, ...rest } = k;
+  const { mode, wave, over, bank, picture: _picture, ...rest } = k;
   const charge = (id: keyof Charges): number => Math.max(0, k.charges[id] + save.bonus[id] - bank[id]);
   const fresh = loadCgBoard(save, { stage: wave, mode, dayKey: today, seed: k.seed });
   const s: CgState = {

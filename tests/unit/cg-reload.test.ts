@@ -51,7 +51,6 @@ describe('a reload', () => {
     const second = fill(run(full, { type: 'revive' }));
     expect(second.modal.kind).toBe('gameover');
     expect(reload(second)).toEqual(second);
-    expect(reload(run(full, { type: 'giveUp' }))?.modal.kind).toBe('gameover');
   });
 
   it('goes on to the next stage after a cleared one, with the score and the boosters', () => {

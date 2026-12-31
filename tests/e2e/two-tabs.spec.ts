@@ -24,7 +24,8 @@ test('one tap in an older tab keeps what another tab won and bought', async ({ c
   }
   await winStage(busy);
   // The card comes up a moment later and covers the tabs, so its own button is pressed.
-  await busy.locator('.card [data-act="switchTab"][data-arg="boutique"]').click();
+  await busy.locator('[data-act="nextStage"]').first().click();
+  await busy.locator('[data-cg-tab="boutique"]').click();
   // A nervous double tap buys one upgrade.
   await busy.locator('[data-station="espresso"]').dblclick();
   const won = { unlockedStage: 10, stars: 16, totalStarsEarned: 27, boutique: { chandelier: 2, espresso: 1 } };
@@ -34,7 +35,7 @@ test('one tap in an older tab keeps what another tab won and bought', async ({ c
   expect(await stored(old)).toMatchObject({ ...won, muted: true });
   await expect(old.locator('[data-stars]')).toHaveText('16');
   await old.reload();
-  await expect(old.locator('[data-cg-stage-lbl]')).toHaveText('STAGE 10');
+  await expect(old.locator('[data-cg-stage-lbl]')).toHaveText('HARD STAGE 10');
 });
 
 /** What the browser says when this tab comes to the front. */

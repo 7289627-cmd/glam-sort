@@ -16,8 +16,7 @@ const WINTER: Readonly<Record<string, string>> = {
   'CHÂTEAU ROYAL': 'SNOW CHÂTEAU',
   'CRYSTAL BALL': 'SNOW GLOBE',
   'CAFÉ CRÈME': 'HOT CHOCOLATE',
-  'DAILY ROYAL PRISM': 'DAILY FROST PRISM',
-  'Royal Prism': 'Frost Prism',
+  'ROYAL PRISM': 'FROST PRISM',
   'Espresso & Macaron Bar': 'Cocoa & Macaron Bar',
   'La Boutique': 'La Boutique d’Hiver',
 };

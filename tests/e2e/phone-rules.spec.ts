@@ -1,7 +1,7 @@
 /* What the App Store, Google and the law ask of the apps. */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { calls, count, fillTray, openPhone } from './phone-bridge';
+import { calls, clearStage, count, fillTray, openPhone } from './phone-bridge';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -99,4 +99,17 @@ test('The licences of the parts made by others travel with the app', async ({ pa
   const text = await (await page.request.get('/phone/licenses.txt')).text();
   for (const words of ['@capacitor/ios', '@webview-native-ui/engine', 'MIT License', 'SIL OPEN FONT LICENSE'])
     expect(text).toContain(words);
+});
+
+test('An ad between stages that never loads does not stand in the way of the reward', async ({ page }) => {
+  await openPhone(page, { consent: 'fine', between: 'stuck' });
+  await adsReady(page);
+  for (let stage = 1; stage <= 5; stage += 1) {
+    await clearStage(page);
+    await page.evaluate(() => window.__CG_QA__?.dispatch({ type: 'nextStage' }));
+  }
+  await fillTray(page);
+  await page.locator('[data-act="reviveAd"]').click();
+  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
+  await expect(page.getByText('this one is on us')).toBeVisible();
 });

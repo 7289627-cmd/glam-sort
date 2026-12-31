@@ -47,7 +47,7 @@ for (const button of ['nextStage', 'resume', 'restart'] as const) {
     await openGame(page);
     if (button === 'nextStage') await clearStage(page);
     else await page.locator('[data-act="pause"]').click();
-    await expect(page.locator(`[data-act="${button}"]`)).toBeVisible();
+    await expect(page.locator(`.card:not(.asleep) [data-act="${button}"]`)).toBeVisible();
     await pressTwice(page, `[data-act="${button}"]`);
     expect(await state(page)).toMatchObject({ modal: { kind: 'none' }, tray: { length: 0 } });
     await page.waitForTimeout(400);

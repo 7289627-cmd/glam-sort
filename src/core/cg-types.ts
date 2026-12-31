@@ -17,6 +17,12 @@ export type CgSave = {
   readonly boutique: BoutiqueLevels;
   readonly dailyDoneDay: string;
   readonly dailyStreak: number;
+  /** The longest daily streak so far. */
+  readonly dailyBest: number;
+  /** New stages cleared in a row. Every third one gives a booster. */
+  readonly winStreak: number;
+  /** Tries lost since the last new stage was cleared. */
+  readonly losses: number;
   readonly theme: ThemeId;
   readonly musicOff: boolean;
   readonly effectsOff: boolean;
@@ -36,6 +42,10 @@ export type CgModal =
       readonly stars: number;
       readonly bonusStars: number;
       readonly isDaily: boolean;
+      /** The win streak, if this was a new stage. */
+      readonly streak?: number;
+      /** The boutique piece bought on this card. */
+      readonly bought?: StationId;
     }
   | { readonly kind: 'revive'; readonly toBest: number; readonly beatingBest: boolean }
   | { readonly kind: 'gameover'; readonly isNewBest: boolean; readonly toBest: number };
@@ -86,9 +96,8 @@ export type CgAction =
   | { readonly type: 'refreshDay'; readonly dayKey: string }
   | { readonly type: 'startDaily'; readonly dayKey?: string }
   | { readonly type: 'switchTab'; readonly tab: CgTab }
-  | { readonly type: 'upgradeStation'; readonly id: StationId }
+  | { readonly type: 'upgradeStation'; readonly id: StationId; readonly price?: number }
   | { readonly type: 'revive' }
-  | { readonly type: 'giveUp' }
   | { readonly type: 'restart' }
   | { readonly type: 'openModal'; readonly kind: 'none' | 'pause' }
   | { readonly type: 'selectTheme'; readonly id: ThemeId }

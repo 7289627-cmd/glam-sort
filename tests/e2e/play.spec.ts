@@ -32,7 +32,8 @@ test('DAILY and the current stage lead back to the boards that were left', async
   for (const uid of [1, 2, 3, 4]) await page.locator(`[data-tile="${uid}"]`).click();
   await expect(left).toHaveText('1 / 9 matches');
   await page.locator('[data-cg-tab="daily"]').click();
-  await expect(left).toHaveText('0 / 16 matches');
+  // Every day has its own picture, so the number of matches changes at midnight, world time.
+  await expect(left).toHaveText(/^0 \/ \d+ matches$/);
   for (let i = 0; i < 2; i += 1) await page.locator('.cg-tile:enabled').first().click();
   await page.locator('[data-cg-tab="map"]').click();
   await expect(page.locator('.cg-stage-card.current .sc-num')).toHaveText('STAGE 1');

@@ -14,6 +14,7 @@ const answer = (ask: Ask): void => void mock.requestAd.mockImplementationOnce(as
 const prize = { type: 'revive' } as const;
 const still = (): boolean => true;
 beforeEach(() => {
+  vi.stubGlobal('window', globalThis);
   mock.requestAd.mockReset();
   mock.shown.text = '';
 });
@@ -55,9 +56,24 @@ it('pays for an ad that came late but was watched, and never twice', async () =>
   expect(send, 'already given for free').toHaveBeenCalledTimes(2);
 });
 
+it('takes the waiting sign away from someone who starts again meanwhile', async () => {
+  vi.useFakeTimers();
+  let here = true;
+  let finish: (out: AdOutcome) => void = () => undefined;
+  answer(() => new Promise((resolve) => (finish = resolve)));
+  const asked = askReward({ send: vi.fn(), prize, still: () => here });
+  expect(mock.shown.text).toContain('Getting your ad ready');
+  here = false;
+  await vi.advanceTimersByTimeAsync(400);
+  expect(mock.shown.text).toBe('');
+  finish('disabled');
+  await asked;
+  vi.useRealTimers();
+});
+
 it.each<[AdOutcome, boolean, boolean, RegExp]>([
-  ['error', false, false, /^No ad right now.*play again for free/],
-  ['unavailable', false, false, /^No ad right now.*play again for free/],
+  ['error', false, false, /^No ad right now.*start again for free/],
+  ['unavailable', false, false, /^No ad right now.*start again for free/],
   ['disabled', false, false, /^No ad right now/],
   ['cancelled', false, false, /closed early/],
   ['error', true, false, /^No ad right now/],

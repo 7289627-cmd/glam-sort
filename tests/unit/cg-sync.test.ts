@@ -16,6 +16,7 @@ const returning: CgSave = {
   boutique: { ...defaultCgSave().boutique, chandelier: 2, crown: 1 },
   dailyDoneDay: '2026-12-23',
   dailyStreak: 6,
+  dailyBest: 6,
 };
 const win = (s: CgSave): CgSave => ({
   ...s,

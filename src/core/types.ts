@@ -88,6 +88,8 @@ export type FxEvent =
       readonly slots: readonly number[];
       readonly combo: number;
       readonly pts: number;
+      /** One match is left after this one. */
+      readonly last?: boolean;
     }
   | { readonly kind: 'waveClear'; readonly wave: number; readonly pts: number; readonly stars: number }
   | { readonly kind: 'milestone'; readonly tier: string; readonly booster: BoosterId }

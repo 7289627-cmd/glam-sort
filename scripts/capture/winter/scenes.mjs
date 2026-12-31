@@ -29,8 +29,9 @@ async function press(game, selector) {
 }
 
 const NEXT_STAGE = '[data-act="nextStage"]';
-const DECORATE = '.modal-backdrop [data-arg="boutique"]';
-const buy = (id) => `[data-station="${id}"]`;
+// The win card sells the next piece of the boutique; the ones after it are bought in the boutique.
+const GET_IT = '.cg-clear-card [data-act="upgradeStation"]';
+const PLAY_ON = '.cg-clear-card .cg-room-play';
 
 async function play(game, from, to, gap) {
   await tap(game, solution(await game.state()).slice(from, to), gap);
@@ -43,13 +44,11 @@ export async function preview(game) {
   await play(game, 0, 3, 300);
   await play(game, 0, undefined, 233);
   await game.run(2650);
-  await press(game, DECORATE);
-  await game.run(800);
-  await press(game, buy('chandelier'));
+  await press(game, GET_IT);
   await game.run(2200);
   await game.cut();
 
-  await press(game, '[data-cg-tab="play"]');
+  await press(game, PLAY_ON);
   await game.run(1000);
   await play(game, 0, undefined, 233);
   await game.run(2000);
@@ -96,11 +95,12 @@ export async function snowyBoutique(game) {
   await game.run(400);
   await play(game, 0, undefined, 380);
   await game.run(2700);
-  await press(game, DECORATE);
-  await game.run(1000);
-  await press(game, buy('chandelier'));
-  await game.run(2100);
-  await press(game, buy('espresso'));
+  await press(game, GET_IT);
+  await game.run(1900);
+  await press(game, PLAY_ON);
+  await press(game, '[data-cg-tab="boutique"]');
+  await game.run(1400);
+  await press(game, '.cg-next-buy');
   await game.run(2600);
   await game.cut();
 }
@@ -114,8 +114,6 @@ export async function honestFail(game, rules) {
   await game.run(300);
   await tap(game, spot.taps.slice(5), 1100);
   await tap(game, [spot.wrong], 1900);
-  await press(game, '[data-act="giveUp"]');
-  await game.run(900);
   await press(game, '[data-act="restart"]');
   await game.run(800);
   await play(game, 0, undefined, 200);

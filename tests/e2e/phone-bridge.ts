@@ -5,6 +5,8 @@ export type PhoneSetup = Readonly<{
   platform: 'ios' | 'android';
   consent: 'form' | 'fine' | 'refused' | 'offline';
   reward: 'earned' | 'closed' | 'no fill' | 'no network';
+  /** The ad between two stages: 'stuck' never loads. */
+  between: 'fine' | 'stuck';
   age: 'child' | 'teen' | 'adult' | 'unknown' | 'broken' | 'silent';
 }>;
 type Listener = (data: unknown) => void;
@@ -26,9 +28,8 @@ const METHODS = [
 function answerCalls(): void {
   const bridge = window.__BRIDGE__;
   if (!bridge) return;
-  const emit = (name: string): void => {
-    for (const [event, listener] of [...bridge.listeners.values()]) if (event === name) listener({});
-  };
+  const emit = (name: string): void =>
+    [...bridge.listeners.values()].forEach(([event, listener]) => event === name && listener({}));
   const info = (asked: boolean): object => ({
     status: bridge.setup.consent === 'form' && !asked ? 'REQUIRED' : 'OBTAINED',
     isConsentFormAvailable: true,
@@ -50,6 +51,7 @@ function answerCalls(): void {
       window.setTimeout(emit, 30, 'onRewardedVideoAdDismissed');
       return {};
     },
+    prepareInterstitial: () => (bridge.setup.between === 'stuck' ? Promise.race([]) : {}),
     showInterstitial: () => {
       emit('interstitialAdShowed');
       window.setTimeout(emit, 30, 'interstitialAdDismissed');
@@ -77,9 +79,10 @@ function plugIn([setup, methods]: readonly [PhoneSetup, readonly string[]]): voi
   const promises = methods.map((name) => ({ name, rtype: 'promise' }));
   const callbacks = ['addListener', 'removeListener'].map((name) => ({ name, rtype: 'callback' }));
   const adMob = { name: 'AdMob', methods: [...promises, ...callbacks] };
-  // The age question is the game's own part of both apps.
+  // The age question and the touch in the hand are the game's own parts of both apps.
   const ageCheck = { name: 'AgeCheck', methods: [{ name: 'ask', rtype: 'promise' }] };
-  window.Capacitor = { PluginHeaders: [adMob, ageCheck] };
+  const buzz = { name: 'Buzz', methods: [{ name: 'buzz', rtype: 'promise' }] };
+  window.Capacitor = { PluginHeaders: [adMob, ageCheck, buzz] };
   const Real = window.AudioContext;
   const made: AudioContext[] = [];
   window.__AUDIO__ = made;
@@ -93,15 +96,26 @@ function plugIn([setup, methods]: readonly [PhoneSetup, readonly string[]]): voi
 }
 
 export async function openPhone(page: Page, setup: Partial<PhoneSetup> = {}): Promise<void> {
-  const full: PhoneSetup = { platform: 'ios', consent: 'form', reward: 'earned', age: 'unknown', ...setup };
+  const full: PhoneSetup = {
+    platform: 'ios',
+    consent: 'form',
+    reward: 'earned',
+    between: 'fine',
+    age: 'unknown',
+    ...setup,
+  };
   await page.addInitScript(plugIn, [full, METHODS] as const);
   await page.addInitScript(answerCalls);
   await page.goto('/phone/index.html');
   await page.locator('.cg-tile').first().waitFor();
 }
 
+/** What the game asked for, without the touches in the hand: those come with every match. */
 export const calls = (page: Page): Promise<readonly string[]> =>
-  page.evaluate(() => (window.__BRIDGE__?.calls ?? []).map((c) => c.method));
+  page.evaluate(() => (window.__BRIDGE__?.calls ?? []).map((c) => c.method).filter((m) => m !== 'buzz'));
+/** { feel: 'match' } or { feel: 'win' }, in the order they were felt. */
+export const buzzes = (page: Page): Promise<readonly unknown[]> =>
+  page.evaluate(() => (window.__BRIDGE__?.calls ?? []).filter((c) => c.method === 'buzz').map((c) => c.options));
 
 export const count = async (page: Page, method: string): Promise<number> =>
   (await calls(page)).filter((m) => m === method).length;

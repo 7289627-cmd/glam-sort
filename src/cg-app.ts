@@ -7,7 +7,7 @@ import { isCgActivePlay, stepCg } from './core/cg-engine';
 import type { CgAction, CgFxEvent, CgState, CgStepResult } from './core/cg-types';
 import { isTilePlayable } from './core/layouts';
 import { pressedTwice } from './double-tap';
-import { isFreshBoard, openPhone, startPhone } from './phone';
+import { feelFx, isFreshBoard, openPhone, startPhone } from './phone';
 import { keepCgBoards, keepCgSave } from './platform/cg-sync';
 import * as sdk from './platform/sdk';
 import { pressBooster } from './press-booster';
@@ -19,6 +19,7 @@ import { loadBoard, loadRest } from './view/opening';
 import * as sfx from './view/sound';
 
 const PHONE = import.meta.env.VITE_PORTAL === 'mobile';
+const feel = PHONE ? feelFx : (): void => undefined;
 
 type CgRt = {
   state: CgState;
@@ -45,10 +46,12 @@ function paintCg(rt: CgRt): void {
 const HEARD_IN: Readonly<Partial<Record<string, string>>> = { newBest: 'waveClear', fly: 'magnet' };
 const shouldPlay = (ev: CgFxEvent, fx: readonly CgFxEvent[]): boolean => !fx.some((e) => e.kind === HEARD_IN[ev.kind]);
 function handleCgFx(rt: CgRt, fx: readonly CgFxEvent[]): void {
+  feel(fx, rt.state);
+  sfx.setScene(rt.state);
   for (const ev of fx) {
     if (ev.kind === 'upgrade') {
-      emitUpgradeFx(ev.stationId, ev.booster);
-      sfx.playBought();
+      emitUpgradeFx(ev);
+      sfx.playBought(ev);
       sdk.happytime();
       continue;
     }
@@ -58,9 +61,7 @@ function handleCgFx(rt: CgRt, fx: readonly CgFxEvent[]): void {
       pulseEl(rt.uiRoot, '.cg-tabletop', ev.combo >= 3 ? 'shake-big' : 'shake', 220);
       pulseEl(rt.uiRoot, '[data-cg-fever]', 'surge', 240);
       pulseEl(rt.uiRoot, '.cg-score-num', 'bump', 200);
-    } else if (['waveClear', 'newBest'].includes(ev.kind)) {
-      sdk.happytime();
-    }
+    } else if (['waveClear', 'newBest'].includes(ev.kind)) sdk.happytime();
   }
 }
 const hint = (s: CgState): number => Number(s.idleSec >= 4) + Number(s.idleSec >= 1.2) + s.combo * 3;
@@ -117,7 +118,7 @@ function triggerBooster(rt: CgRt, arg: string, byKey = false): void {
   const works = (): boolean => stepCg(rt.state, { type: 'booster', id, free: true }).fx.length > 0;
   if (!byKey && works() && pressedTwice(id, performance.now())) return;
   const spend = (): void => dispatchCg(rt, { type: 'booster', id });
-  const ad = { freeIfNone: PHONE, send: (a: CgAction): void => dispatchCg(rt, a) };
+  const ad = { freeIfNone: PHONE, board: () => boardSig(rt.state), send: (a: CgAction): void => dispatchCg(rt, a) };
   pressBooster({ id, left: rt.state.charges[id], works, byKey, spend, ...ad });
 }
 
@@ -133,13 +134,12 @@ function buildActionMap(rt: CgRt): Readonly<Record<string, (el: HTMLElement) => 
       const again = el.classList.contains('cg-room-play') && pressedTwice('shop', performance.now());
       if (tab !== null && !again) dispatchCg(rt, { type: 'switchTab', tab });
     },
-    upgradeStation: (el) => {
-      const id = el.dataset['arg'] ?? '';
-      if (isStationId(id) && !pressedTwice('shop', performance.now())) dispatchCg(rt, { type: 'upgradeStation', id });
+    upgradeStation: ({ dataset: { arg: id = '', price } }) => {
+      if (!isStationId(id) || pressedTwice('shop', performance.now())) return;
+      dispatchCg(rt, { type: 'upgradeStation', id, price: Number(price) });
     },
     reviveAd: () => askRevive(rt),
     reviveFree: () => dispatchCg(rt, { type: 'revive' }),
-    giveUp: () => dispatchCg(rt, { type: 'giveUp' }),
     restart: () => dispatchCg(rt, { type: 'restart' }),
     pause: () => dispatchCg(rt, { type: 'openModal', kind: 'pause' }),
     resume: () => dispatchCg(rt, { type: 'openModal', kind: 'none' }),

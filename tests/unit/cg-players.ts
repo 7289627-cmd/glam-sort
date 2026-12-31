@@ -101,6 +101,11 @@ const openTiles = (s: CgState): readonly Tile[] => {
   return s.tiles.filter((t) => !t.ice && !blocked.has(t.uid));
 };
 
+/** The tile this player takes now. */
+export function choose(s: CgState, player: Player, luck: number): number {
+  const held = count(s.tray.map((t) => t.kind));
+  return BRAIN[player]({ open: openTiles(s), tiles: s.tiles, held, luck, size: s.tray.length })?.uid ?? 0;
+}
 export type Try = Readonly<{ won: boolean; matches: number }>;
 /** One try from the first tap until the stage is cleared or the tray is full. */
 export function play(start: CgState, player: Player, seed: number): Try {
@@ -109,10 +114,9 @@ export function play(start: CgState, player: Player, seed: number): Try {
   while (s.modal.kind === 'none') {
     const [luck, next] = nextRand(dice);
     dice = next;
-    const held = count(s.tray.map((t) => t.kind));
-    const pick = BRAIN[player]({ open: openTiles(s), tiles: s.tiles, held, luck, size: s.tray.length });
-    if (!pick) throw Error(`Stage ${s.spec.wave} is stuck`);
-    s = stepCg(s, { type: 'pick', tileUid: pick.uid }).state;
+    const tileUid = choose(s, player, luck);
+    if (tileUid === 0) throw Error(`Stage ${s.spec.wave} is stuck`);
+    s = stepCg(s, { type: 'pick', tileUid }).state;
   }
   return { won: s.modal.kind === 'clear', matches: s.cleared };
 }

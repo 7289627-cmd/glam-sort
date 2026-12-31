@@ -31,10 +31,10 @@ test('the tap that fills the tray does not press the card that opens under it', 
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const finger = await page.context().newCDPSession(page);
   await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  const end = page.locator('[data-act="giveUp"]');
+  const end = page.locator('[data-act="restart"]');
   await expect(end).toBeVisible();
   await expect(page.locator('.card.asleep')).toHaveCount(0);
-  // Slide End Stage under the finger, wherever this board's last tile was.
+  // Slide TRY AGAIN under the finger, wherever this board's last tile was.
   const under = await end.evaluate(
     (el, at) => {
       const card = el.closest<HTMLElement>('.card');
@@ -52,5 +52,5 @@ test('the tap that fills the tray does not press the card that opens under it', 
   await expect(end).toBeVisible();
   // A tap that starts on the button still works.
   await end.tap();
-  await expect(page.locator('[data-act="restart"]')).toBeVisible();
+  await expect(page.locator('.card')).toHaveCount(0);
 });

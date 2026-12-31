@@ -9,7 +9,8 @@ import { ICON } from './icons';
 import { patchCgTray } from './collector';
 import { lullCard } from './lull-card';
 import { celebrate } from './reward';
-import { itemSrc, seasonText } from './season';
+import { itemSrc } from './season';
+import { patchCgHeaderMeta } from './stage-head';
 import { showCurrentStage } from './stage-list';
 
 function pairKindsOf(s: CgState): ReadonlySet<ItemKind> {
@@ -170,46 +171,15 @@ function syncCgSubview(root: HTMLElement, s: CgState): void {
   showCurrentStage(sub);
 }
 
-// Said above the tray until the first match, on the stages where something new turns up.
-function tipFor(s: CgState): readonly [string, string] {
-  if (s.mode === 'daily' || s.spec.wave === 3) return ['Frozen tiles', 'Every match melts 2 ice tiles'];
-  if (s.spec.wave === 2) return ['Hidden tiles', '? tiles turn over when nothing covers them'];
-  return ['Match 3', 'Tap identical tiles'];
-}
-
 export type CgSyncOpts = Readonly<{ canAd: boolean; shownScore: number; deal: boolean }>;
-
-function progress(root: HTMLElement, s: CgState): string {
-  const left = s.totalTriples - s.cleared;
-  const count = `${s.cleared} / ${s.totalTriples} matches`;
-  const tip = root.querySelector<HTMLElement>('.cg-tip');
-  if (tip) {
-    tip.classList.toggle('progress', s.cleared > 0);
-    const [head, line] = s.cleared > 0 ? ['Collected', count] : tipFor(s);
-    tip.classList.toggle('rule', head === 'Match 3');
-    tip.innerHTML = `<span>${head}</span><b>${line}</b>`;
-  }
-  if (left === 1) return 'Final match!';
-  return left > 0 && left <= 3 ? `${left} matches left` : count;
-}
-function patchCgHeaderMeta(studio: HTMLElement, s: CgState): void {
-  const stageLbl = studio.querySelector<HTMLElement>('[data-cg-stage-lbl]');
-  if (stageLbl) stageLbl.textContent = s.mode === 'daily' ? 'DAILY' : `STAGE ${s.spec.wave}`;
-  const layLbl = studio.querySelector<HTMLElement>('[data-cg-layout-lbl]');
-  if (layLbl) layLbl.textContent = seasonText(s.spec.layoutName).toLowerCase();
-  const leftLbl = studio.querySelector<HTMLElement>('[data-cg-left]');
-  if (leftLbl) leftLbl.textContent = progress(studio, s);
-  const mute = studio.querySelector<HTMLElement>('[data-mute-btn]');
-  if (mute) mute.innerHTML = s.save.muted ? ICON.mute : ICON.vol;
-}
 
 function syncCgModalLayer(root: HTMLElement, s: CgState, canAd: boolean): void {
   const layer = root.querySelector<HTMLElement>('[data-modal-layer]');
   if (!layer) return;
-  const lost = s.modal.kind === 'revive' || s.modal.kind === 'gameover';
+  const stageOver = ['revive', 'gameover', 'clear'].includes(s.modal.kind);
   const mSig = JSON.stringify([
     s.modal,
-    lost && s.score,
+    stageOver && s.score,
     s.save.theme,
     s.save.muted,
     s.save.musicOff,
@@ -221,8 +191,8 @@ function syncCgModalLayer(root: HTMLElement, s: CgState, canAd: boolean): void {
   if (layer.dataset['msig'] === mSig) return;
   layer.dataset['msig'] = mSig;
   layer.innerHTML = renderCgModal(s, canAd);
-  if (s.modal.kind === 'clear') celebrate(layer, s.modal.pts);
-  if (lost) lullCard(layer);
+  if (s.modal.kind === 'clear' && s.modal.bought === undefined) celebrate(layer, s.modal.pts);
+  if (stageOver) lullCard(layer);
 }
 
 export function syncCgApp(root: HTMLElement, s: CgState, opts: CgSyncOpts): void {

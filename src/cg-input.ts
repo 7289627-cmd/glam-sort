@@ -6,6 +6,7 @@ import { boardCameUp, landedBelow, tookTile, tooFresh } from './double-tap';
 import type { Tap } from './double-tap';
 import * as sdk from './platform/sdk';
 import { hush, showWhyNot } from './view/not-yet';
+import { cardComing } from './view/collector';
 import * as sfx from './view/sound';
 
 export type CgInput = Readonly<{
@@ -85,7 +86,9 @@ function onKey(on: CgInput, e: KeyboardEvent): void {
   if (id !== undefined) on.boosterKey(id);
 }
 
-const ignored = (act: string, at: number): boolean => act === 'pick' || (act === 'booster' && tooFresh(at));
+const LEAVES: readonly string[] = ['switchTab', 'startDaily', 'startStage'];
+const ignored = (act: string, at: number): boolean =>
+  act === 'pick' || (act === 'booster' && tooFresh(at)) || (LEAVES.includes(act) && cardComing());
 function pressButton(on: CgInput, el: HTMLElement, at: number): void {
   const act = el.dataset['act'] ?? 'pick';
   if (ignored(act, at)) return;

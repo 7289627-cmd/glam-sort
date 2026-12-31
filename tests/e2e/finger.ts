@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { CDPSession, Page } from '@playwright/test';
+import { dailyLayout } from '../../src/core/cg-layouts';
 import type { CgSave, CgState } from '../../src/core/cg-types';
 
 export type Finger = Readonly<{ tap: (x: number, y: number, ms?: number) => Promise<void>; page: Page }>;
@@ -73,3 +74,6 @@ export const landTiles = (page: Page): Promise<void> =>
   page.evaluate(() => {
     for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations === 1) a.finish();
   });
+
+/** Today's Daily has another picture tomorrow. */
+export const dailyTiles = (): number => dailyLayout(new Date().toISOString().slice(0, 10)).slots.length;
