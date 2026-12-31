@@ -1,7 +1,7 @@
 import type { CgSave } from '../core/cg-types';
 import type { FxEvent } from '../core/types';
 import { wakeEngine, wakeOnLift, watchEngine, whenAwake } from './awake';
-import { CLIPS, loadRaw, preloadAudio } from './clips';
+import { CLIPS, leadOf, loadRaw, preloadAudio } from './clips';
 import type { ClipId } from './clips';
 import { COMBO_LINE, nextTake } from './voice';
 import type { Line } from './voice';
@@ -138,7 +138,7 @@ function play(o: PlayOpts): void {
   amp.gain.value = o.gain ?? 1;
   src.connect(amp);
   amp.connect(busIn);
-  src.start(ctx.currentTime + (o.delay ?? 0));
+  src.start(ctx.currentTime + (o.delay ?? 0), leadOf(buf));
 }
 function stopActiveVo(): void {
   if (!activeVo) return;

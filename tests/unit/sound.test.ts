@@ -4,6 +4,7 @@ import type * as Sound from '../../src/view/sound';
 /** A sound engine that behaves like an iPhone's: it sleeps until it is woken, and its clock stands still. */
 let started: string[] = [];
 let pitches: number[] = [];
+let skipped: number[] = [];
 let asked: string[] = [];
 let online = true;
 let answer = { ok: true, status: 200 };
@@ -25,14 +26,20 @@ const node = (name: string) => {
     buffer: { name },
     ...{ gain: param(), threshold: param(), ratio: param(), playbackRate: param(), frequency: param() },
     connect: (to: unknown) => to,
-    start: () => {
+    start: (_at?: number, from = 0) => {
       started.push(n.buffer.name);
+      skipped.push(from);
       pitches.push(12 * Math.log2(n.playbackRate.value));
     },
     stop: vi.fn(),
     loop: false,
   };
   return n;
+};
+/** What an iPhone makes of an mp3 with one channel: 23 ms of silence, then the sound. */
+const wave = {
+  sampleRate: 48000,
+  getChannelData: () => new Float32Array(4800).map((_, i) => (i < 1104 ? 0.0001 : 0.3)),
 };
 function fakeEngine(): object {
   const own = new EventTarget();
@@ -48,7 +55,7 @@ function fakeEngine(): object {
     createGain: () => node('gain'),
     createOscillator: () => node('blip'),
     createBufferSource: () => node('none'),
-    decodeAudioData: (ab: ArrayBuffer) => Promise.resolve({ name: new TextDecoder().decode(ab) }),
+    decodeAudioData: (ab: ArrayBuffer) => Promise.resolve({ ...wave, name: new TextDecoder().decode(ab) }),
     resume: vi.fn(() => Promise.resolve()),
     suspend: vi.fn(() => {
       to('suspended');
@@ -64,7 +71,7 @@ const load = (): Promise<typeof Sound> => import('../../src/view/sound');
 const settle = (ms: number): Promise<unknown> => vi.advanceTimersByTimeAsync(ms);
 beforeEach(() => {
   vi.useFakeTimers();
-  [started, pitches, asked, online, engine, hidden] = [[], [], [], true, null, false];
+  [started, pitches, skipped, asked, online, engine, hidden] = [[], [], [], [], true, null, false];
   vi.stubGlobal('AudioContext', function AudioContext() {
     return fakeEngine();
   });
@@ -205,10 +212,11 @@ it('taps in tune: three of a kind climb G, C, E, and a tile that is not free yet
   await settle(10);
   engine?.wake();
   await settle(10);
-  [started, pitches] = [[], []];
+  [started, pitches, skipped] = [[], [], []];
   for (const nth of [1, 2, 3]) sfx.playFxSound({ kind: 'fly', item: 'ring', fromUid: nth, toSlot: 0, nth });
   sfx.playNo();
   expect(started).toEqual(['tap', 'tap', 'tap', 'tap', 'tap']);
+  expect(skipped, 'a tap starts with its sound, not with the silence before it').toEqual(Array(5).fill(0.023));
   [0, 5, 9, -7, -12].forEach((note, i) => expect(Math.abs((pitches[i] ?? 99) - note)).toBeLessThan(0.11));
 });
 

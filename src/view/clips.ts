@@ -41,6 +41,14 @@ async function readSound(r: Response): Promise<ArrayBuffer | null> {
   const ab = r.ok || fromApp ? await r.arrayBuffer() : null;
   return ab && ab.byteLength > 0 ? ab : null;
 }
+/**
+ * Every mp3 begins with a little silence. Most phones cut it off, but an iPhone leaves it in front of a file with one
+ * channel: 23 ms, and a tap feels late. So a sound starts where it can first be heard.
+ */
+export function leadOf(buf: AudioBuffer): number {
+  const first = buf.getChannelData(0).findIndex((v) => Math.abs(v) > 0.002);
+  return Math.min(Math.max(0, first) / buf.sampleRate, 0.05);
+}
 const rawCache = new Map<ClipId, Promise<ArrayBuffer | null>>();
 export function loadRaw(id: ClipId): Promise<ArrayBuffer | null> {
   const hit = rawCache.get(id);
